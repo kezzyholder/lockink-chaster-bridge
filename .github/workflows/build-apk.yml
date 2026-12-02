@@ -22,6 +22,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Skip installing the obsolete legacy "tools" package (which no longer
+          # exists and makes the default setup fail). The runner's preinstalled
+          # SDK plus Gradle auto-provisioning is enough to build.
+          packages: ''
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
