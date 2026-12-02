@@ -25,8 +25,8 @@ android {
         applicationId = "net.lockink.bridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0.0"
 
         buildConfigField("String", "CHASTER_CLIENT_ID", "\"$chasterClientId\"")
         buildConfigField("String", "CHASTER_CLIENT_SECRET", "\"$chasterClientSecret\"")
@@ -35,7 +35,14 @@ android {
 
     buildTypes {
         release {
+            // Sign the public release build with the standard debug signing
+            // config so the APK installs on any phone with no keystore to manage.
+            // (This is a sideloaded app, not a Play Store upload — the key is not
+            // a security boundary here. Keep minify off so Moshi/Retrofit
+            // reflection isn't stripped.)
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
+            isDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
