@@ -82,11 +82,6 @@ class Settings(context: Context) {
         get() = prefs.getInt(KEY_HOLD, 10)
         set(v) = prefs.edit().putInt(KEY_HOLD, v.coerceIn(1, 60)).apply()
 
-    /** Seconds the countdown shows before the pod auto-locks (10–60, steps of 5). */
-    var autoLockSec: Int
-        get() = prefs.getInt(KEY_AUTOLOCK, 10)
-        set(v) = prefs.edit().putInt(KEY_AUTOLOCK, v.coerceIn(10, 60)).apply()
-
     val isConfigured: Boolean get() = isLoggedIn || chasterToken.isNotBlank()
 
     companion object {
@@ -100,6 +95,5 @@ class Settings(context: Context) {
         private const val KEY_VOLTAGE = "unlock_voltage"
         private const val KEY_POLL = "poll_interval_sec"
         private const val KEY_HOLD = "hold_open_sec"
-        private const val KEY_AUTOLOCK = "auto_lock_sec"
     }
 }

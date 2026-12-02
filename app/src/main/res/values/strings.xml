@@ -37,7 +37,6 @@
     <string name="btn_save">Save</string>
     <string name="settings_note">Advanced: leave the developer token blank if you signed in with Chaster. Leave Lock ID blank to auto-detect. Voltage 0 is a normal unlock.</string>
     <string name="btn_unlock">Unlock pod</string>
-    <string name="hint_autolock">Auto-lock countdown: %1$ds</string>
     <string name="countdown_label">Auto-locks in %1$ds</string>
     <string name="unlock_blocked_locked">Lock is still locked — the pod can only be opened during an unlock or hygiene opening.</string>
     <string name="unlock_need_login">Sign in with Chaster first.</string>
