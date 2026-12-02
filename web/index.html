@@ -105,7 +105,11 @@
     <input id="lockId" type="text" autocomplete="off" />
     <label for="voltage">Unlock voltage (0)</label>
     <input id="voltage" type="number" value="0" />
+    <label style="display:flex;align-items:center;gap:8px;margin-top:12px">
+      <input id="debugToggle" type="checkbox" style="width:auto" /> Show pod debug log (raw Bluetooth frames)
+    </label>
     <button class="btn-wide" id="saveBtn" style="margin-top:12px">Save</button>
+    <pre id="debugLog" style="display:none;background:#0d0d11;border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:10px;font-size:12px;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-all"></pre>
   </details>
 
   <p class="note" style="margin-top:16px">
@@ -275,9 +279,22 @@ async function connect(){
   }
 }
 function onDisconnected(){ setConnected(false); stopKeepAlive(); setStatus("Pod disconnected."); }
+const dbg = { on:false, lines:[] };
+function hex(dv){ let s=""; for(let i=0;i<dv.byteLength;i++){ s+=(i?" ":"")+("0"+dv.getUint8(i).toString(16)).slice(-2).toUpperCase(); } return s; }
 function onNotify(e){
-  const b=parseBattery(e.target.value, S.gen);
+  const dv=e.target.value;
+  if(dbg.on){
+    const line=hex(dv);
+    if(dbg.lines[dbg.lines.length-1]!==line){ dbg.lines.push(line); if(dbg.lines.length>40) dbg.lines.shift(); el("debugLog").textContent=dbg.lines.join("\n"); el("debugLog").scrollTop=el("debugLog").scrollHeight; }
+  }
+  const b=parseBattery(dv, S.gen);
   if(b!==null){ S.battery=b; renderBattery(); }
+}
+function setDebug(on){
+  dbg.on=on; localStorage.setItem("lb_debug", on?"1":"0");
+  const box=el("debugLog");
+  box.style.display = on ? "block" : "none";
+  if(on && !dbg.lines.length) box.textContent = "(connect the pod — raw notify frames will appear here)";
 }
 function renderBattery(){
   const span=el("battery");
@@ -389,6 +406,7 @@ el("connectRow").addEventListener("click", connect);
 el("unlockBtn").addEventListener("click", unlock);
 el("loginBtn").addEventListener("click", login);
 el("logoutBtn").addEventListener("click", logout);
+el("debugToggle").addEventListener("change", ()=>{ setDebug(el("debugToggle").checked); });
 el("saveBtn").addEventListener("click", ()=>{
   settings.token=el("token").value.trim(); settings.lockId=el("lockId").value.trim(); settings.voltage=parseInt(el("voltage").value,10)||0;
   el("settings").open=false; setStatus("Saved."); updateLoginUi(); refreshChaster();
@@ -397,6 +415,7 @@ el("saveBtn").addEventListener("click", ()=>{
 async function init(){
   if(!bleSupported()) el("unsupported").style.display="block";
   el("token").value=settings.token; el("lockId").value=settings.lockId; el("voltage").value=settings.voltage;
+  const dbgOn = localStorage.getItem("lb_debug")==="1"; el("debugToggle").checked=dbgOn; setDebug(dbgOn);
   await handleRedirect();
   updateLoginUi();
   refreshChaster();
