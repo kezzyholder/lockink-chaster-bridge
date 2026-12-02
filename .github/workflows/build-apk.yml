@@ -7,6 +7,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -37,9 +40,19 @@ jobs:
           CHASTER_CLIENT_SECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Upload APK (Actions artifact)
         uses: actions/upload-artifact@v4
         with:
           name: lockink-bridge-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      # Also publish the APK to a rolling "latest" release so it has a simple,
+      # one-tap download link (no need to dig through the Actions tab).
+      - name: Publish APK to the "latest" release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest build
+          body: Auto-built debug APK. Download app-debug.apk below and install it on your phone.
+          files: app/build/outputs/apk/debug/app-debug.apk
