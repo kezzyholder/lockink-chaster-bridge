@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Lockink Bridge</title>
+<style>
+  :root{
+    --bg:#121216; --card:#1c1c22; --fg:#f2f2f5; --muted:#a0a0ab;
+    --line:#2c2c34; --green:#3ea64a; --red:#e04141; --amber:#f2b01e; --accent:#5b7cff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+       background:var(--bg);color:var(--fg);line-height:1.45}
+  .wrap{max-width:560px;margin:0 auto;padding:20px}
+  .row{display:flex;align-items:center;gap:8px}
+  .dot{font-size:18px;color:var(--red)}
+  .muted{color:var(--muted);font-size:13px}
+  h1{font-size:22px;margin:10px 0 2px}
+  .sub{font-size:13px;color:var(--muted);margin:0 0 16px}
+  button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);
+         border-radius:10px;padding:12px 14px;cursor:pointer}
+  button:hover{border-color:#3a3a44}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff;
+               width:100%;padding:16px;font-size:16px;font-weight:600;margin-top:12px}
+  .btn-ghost{background:transparent}
+  .btn-wide{width:100%}
+  .state{font-size:30px;font-weight:800;text-align:center;padding:10px 0 12px;color:#9e9e9e}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .card div{padding:2px 0;font-size:14px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  input{width:100%;font:inherit;color:var(--fg);background:#15151a;border:1px solid var(--line);
+        border-radius:8px;padding:10px}
+  details{margin-top:12px}
+  summary{cursor:pointer;padding:12px 0;font-weight:600}
+  .note{font-size:12px;color:var(--muted);margin:10px 0}
+  .status{margin-top:18px;padding:12px;background:#15151a;border:1px solid var(--line);
+          border-radius:8px;font-size:14px;display:none}
+  .banner{background:#3a2e12;border:1px solid #6b5418;color:#f2d692;border-radius:8px;
+          padding:10px 12px;font-size:13px;margin:12px 0;display:none}
+  .unsupported{background:#3a1414;border:1px solid #6b1818;color:#f2b0b0;border-radius:8px;
+          padding:12px;font-size:14px;margin:12px 0;display:none}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="row" id="connectRow" style="cursor:pointer;padding:4px 0">
+    <span class="dot" id="connectDot">●</span>
+    <span id="connectLabel">Pod not connected — tap to connect</span>
+  </div>
+  <div class="note" id="connectNote">To pair: hold the button on the keypod until it flashes, then tap above to connect.</div>
+
+  <h1>Lockink Bridge</h1>
+  <p class="sub">Opens your Lockink keypod when Chaster unlocks it or a hygiene opening starts.</p>
+
+  <div class="unsupported" id="unsupported">
+    This browser doesn't support Web Bluetooth. Use <b>Chrome or Edge</b> on Android, Windows, macOS, Linux or ChromeOS.
+    (iPhone/iPad can't do Web Bluetooth in any browser.) And the page must be opened over <b>https</b> — a file saved to disk won't work.
+  </div>
+
+  <div class="banner" id="chasterBanner"></div>
+
+  <div class="state" id="stateBig">—</div>
+
+  <div class="card">
+    <div id="infoAccount">Account: —</div>
+    <div id="infoLock">Lock: —</div>
+    <div id="infoTime">Time remaining: —</div>
+    <div id="infoKeyholder">Keyholder: —</div>
+  </div>
+
+  <button class="btn-primary" id="unlockBtn" disabled>Unlock pod</button>
+  <div class="note">After you've locked back up, hold the keypod button until it powers off to save battery.</div>
+
+  <details id="settings">
+    <summary>Settings</summary>
+    <label for="token">Chaster developer token</label>
+    <input id="token" type="password" autocomplete="off" placeholder="Create one in Chaster → Developers" />
+    <label for="lockId">Lock ID (optional — blank to auto-detect)</label>
+    <input id="lockId" type="text" autocomplete="off" />
+    <label for="voltage">Unlock voltage (0)</label>
+    <input id="voltage" type="number" value="0" />
+    <button class="btn-wide" id="saveBtn" style="margin-top:12px">Save</button>
+    <div class="note">The web version uses a Chaster <b>developer token</b> (paste it above) rather than the app's login button. Your token stays in this browser only.</div>
+  </details>
+
+  <div class="status" id="status"></div>
+
+  <p class="note" style="margin-top:16px">
+    Your pod has no electronic "lock" command — you close it by hand. This app only opens it. Keep a backup key.
+  </p>
+</div>
+
+<script>
+"use strict";
+// ---- Pod BLE protocol (mirrors the Android app) ----
+const LEGACY_SVC = "00008ac0-0000-1000-8000-00805f9b34fb";
+const LEGACY_WRITE = "00008ac1-0000-1000-8000-00805f9b34fb";
+const LEGACY_NOTIFY = "00008ac2-0000-1000-8000-00805f9b34fb";
+const NEW_SVC = "8653000a-43e6-47b7-9cb0-5fc21d4ae340";
+const NEW_NOTIFY = "8653000b-43e6-47b7-9cb0-5fc21d4ae340";
+const NEW_WRITE = "8653000c-43e6-47b7-9cb0-5fc21d4ae340";
+
+function openFrames(voltage){
+  return [
+    new Uint8Array([0xAA,0x01,0x01, voltage & 0xFF]),        // oldest pods
+    new Uint8Array([0xAA,0x09,0x02,0,0,0,0,0,0,0xFF]),       // newer pods
+  ];
+}
+const batteryFrames = [
+  new Uint8Array([0xAA,0x03]),
+  new Uint8Array([0xAA,0x09,0x05,0,0,0,0,0,0,0xFF]),
+];
+
+// ---- State ----
+const S = {
+  device:null, server:null, writeChar:null, notifyChar:null,
+  keepAlive:null, lockState:null, chasterOk:null,
+};
+const el = (id)=>document.getElementById(id);
+const settings = {
+  get token(){return localStorage.getItem("lb_token")||""},
+  set token(v){localStorage.setItem("lb_token",v)},
+  get lockId(){return localStorage.getItem("lb_lockId")||""},
+  set lockId(v){localStorage.setItem("lb_lockId",v)},
+  get voltage(){return parseInt(localStorage.getItem("lb_voltage")||"0",10)||0},
+  set voltage(v){localStorage.setItem("lb_voltage",String(v))},
+};
+
+function setStatus(t){ const s=el("status"); s.textContent=t; s.style.display="block"; }
+
+// ---- Bluetooth ----
+function bleSupported(){ return !!(navigator.bluetooth && navigator.bluetooth.requestDevice); }
+
+async function connect(){
+  if(!bleSupported()){ el("unsupported").style.display="block"; return; }
+  try{
+    el("connectLabel").textContent = "Connecting to pod…";
+    S.device = await navigator.bluetooth.requestDevice({
+      filters:[{namePrefix:"AA-A10"},{namePrefix:"AA_A10"}],
+      optionalServices:[LEGACY_SVC, NEW_SVC],
+    });
+    S.device.addEventListener("gattserverdisconnected", onDisconnected);
+    S.server = await S.device.gatt.connect();
+
+    let svc=null;
+    try{ svc = await S.server.getPrimaryService(LEGACY_SVC);
+         S.writeChar = await svc.getCharacteristic(LEGACY_WRITE);
+         S.notifyChar = await svc.getCharacteristic(LEGACY_NOTIFY);
+    }catch(e){ svc=null; }
+    if(!svc){
+      svc = await S.server.getPrimaryService(NEW_SVC);
+      S.writeChar = await svc.getCharacteristic(NEW_WRITE);
+      S.notifyChar = await svc.getCharacteristic(NEW_NOTIFY);
+    }
+    try{ await S.notifyChar.startNotifications();
+         S.notifyChar.addEventListener("characteristicvaluechanged", onNotify); }catch(e){}
+
+    setConnected(true);
+    startKeepAlive();
+    setStatus("Pod connected.");
+  }catch(e){
+    setConnected(false);
+    if(e && e.name === "NotFoundError"){ setStatus("No pod selected."); }
+    else { setStatus("Connect failed: " + (e && e.message ? e.message : e)); }
+  }
+}
+
+function onDisconnected(){ setConnected(false); stopKeepAlive(); setStatus("Pod disconnected."); }
+
+function setConnected(on){
+  el("connectDot").style.color = on ? "var(--green)" : "var(--red)";
+  el("connectLabel").textContent = on ? "Pod connected" : "Pod not connected — tap to connect";
+  refreshUnlockEnabled();
+}
+
+async function writeFrame(frame){
+  const c = S.writeChar; if(!c) return false;
+  try{
+    if(c.properties && c.properties.writeWithoutResponse && c.writeValueWithoutResponse){
+      await c.writeValueWithoutResponse(frame);
+    }else if(c.writeValueWithResponse){
+      await c.writeValueWithResponse(frame);
+    }else{
+      await c.writeValue(frame); // deprecated fallback
+    }
+    return true;
+  }catch(e){
+    // try the other write type once
+    try{
+      if(c.writeValueWithResponse){ await c.writeValueWithResponse(frame); return true; }
+    }catch(_){}
+    return false;
+  }
+}
+
+async function openPod(){
+  let any=false;
+  for(const f of openFrames(settings.voltage)){ if(await writeFrame(f)) any=true; }
+  return any;
+}
+
+function startKeepAlive(){
+  stopKeepAlive();
+  S.keepAlive = setInterval(()=>{ if(S.server && S.server.connected) writeFrame(batteryFrames[0]); }, 1000);
+}
+function stopKeepAlive(){ if(S.keepAlive){ clearInterval(S.keepAlive); S.keepAlive=null; } }
+
+function onNotify(ev){
+  const d = new Uint8Array(ev.target.value.buffer);
+  let pct=null;
+  if(d.length>=3 && d[1]===0x03) pct = d[2];
+  else if(d.length>=4 && d[2]===0x05) pct = d[3];
+  // battery is informational only; not shown prominently
+}
+
+// ---- Unlock (gated by Chaster state when known) ----
+async function unlock(){
+  if(!S.server || !S.server.connected){ setStatus("Connect to the pod first (tap the dot above)."); return; }
+  // Gate: if we have a known Chaster state, only open when unlocked/hygiene.
+  if(S.lockState === "LOCKED"){
+    setStatus("Lock is still locked — the pod can only be opened during an unlock or hygiene opening.");
+    return;
+  }
+  el("unlockBtn").disabled = true;
+  setStatus("Opening pod…");
+  // Re-check live state if a token is configured.
+  if(settings.token){ try{ await refreshChaster(); }catch(e){} }
+  if(S.lockState === "LOCKED"){
+    setStatus("Lock is locked — not opening.");
+    refreshUnlockEnabled();
+    return;
+  }
+  const ok = await openPod();
+  setStatus(ok ? "Opened." : "Open command rejected.");
+  refreshUnlockEnabled();
+}
+
+function refreshUnlockEnabled(){
+  const connected = !!(S.server && S.server.connected);
+  // Enabled when connected AND (no Chaster gating, or state is not LOCKED).
+  const gatedOk = (S.lockState === null) || (S.lockState !== "LOCKED");
+  el("unlockBtn").disabled = !(connected && gatedOk);
+}
+
+// ---- Chaster (developer token, best-effort from the browser) ----
+async function chasterGet(path){
+  const r = await fetch("https://api.chaster.app"+path, {
+    headers:{ "Authorization":"Bearer "+settings.token, "Accept":"application/json" },
+  });
+  if(!r.ok) throw new Error("Chaster HTTP "+r.status);
+  return r.json();
+}
+
+async function resolveLockId(){
+  if(settings.lockId) return settings.lockId;
+  const locks = await chasterGet("/locks");
+  const arr = Array.isArray(locks) ? locks : (locks.results || locks.locks || []);
+  return arr.length ? (arr[0]._id || arr[0].id) : null;
+}
+
+function humanDuration(sec){
+  const d=Math.floor(sec/86400), h=Math.floor((sec%86400)/3600), m=Math.floor((sec%3600)/60);
+  if(d>0) return d+"d "+h+"h"; if(h>0) return h+"h "+m+"m"; return m+"m";
+}
+
+async function detectHygiene(lockId, lock){
+  const exts = lock.extensions || [];
+  for(const e of exts){
+    const slug=(e.slug||"").toLowerCase();
+    if(slug.includes("temporary")){
+      const ud=e.userData||e.config||{};
+      if(typeof ud.isOpen==="boolean") return ud.isOpen;
+      if(typeof ud.opened==="boolean") return ud.opened;
+    }
+  }
+  try{
+    const hist = await chasterGet("/locks/"+lockId+"/history");
+    const res = (hist.results||hist||[]);
+    const latest = res.find(x=> ["temporary_opening_opened","temporary_opening_locked","temporary_opening_locked_late"].includes(x.type));
+    return latest && latest.type==="temporary_opening_opened";
+  }catch(e){ return false; }
+}
+
+function applyLockInfo(info){
+  el("infoAccount").textContent = "Account: " + (info.username || "—");
+  el("infoLock").textContent = "Lock: " + (info.lockName || "—");
+  el("infoTime").textContent = "Time remaining: " + info.remaining;
+  el("infoKeyholder").textContent = "Keyholder: " + info.keyholder;
+  const map = { UNLOCKED:["UNLOCKED","var(--green)"], HYGIENE_OPEN:["HYGIENE OPENING","var(--amber)"], LOCKED:["LOCKED","var(--red)"] };
+  const [label,color] = map[info.state] || ["—","#9e9e9e"];
+  el("stateBig").textContent = label;
+  el("stateBig").style.color = color;
+  S.lockState = info.state;
+  refreshUnlockEnabled();
+}
+
+function noLockInfo(){ return {username:null, lockName:"No active lock", remaining:"Unlocked", keyholder:"—", state:"UNLOCKED"}; }
+
+async function refreshChaster(){
+  if(!settings.token){ S.chasterOk=null; el("chasterBanner").style.display="none"; return; }
+  try{
+    const lockId = await resolveLockId();
+    if(!lockId){ applyLockInfo(noLockInfo()); S.chasterOk=true; el("chasterBanner").style.display="none"; return; }
+    const lock = await chasterGet("/locks/"+lockId);
+    const isUnlocked = (lock.status==="unlocked") || !!lock.isUnlocked;
+    const hygiene = !isUnlocked && await detectHygiene(lockId, lock);
+    const state = isUnlocked ? "UNLOCKED" : (hygiene ? "HYGIENE_OPEN" : "LOCKED");
+    let remaining = "—";
+    if(isUnlocked) remaining="Unlocked";
+    else if(lock.displayRemainingTime===false) remaining="Hidden";
+    else if(lock.endDate){ const s=Math.floor((new Date(lock.endDate)-new Date())/1000); remaining = s<=0?"Ending…":humanDuration(s); }
+    applyLockInfo({
+      username: lock.user && lock.user.username,
+      lockName: lock.title,
+      remaining, keyholder: (lock.keyholder && lock.keyholder.username) || "Self-Lock",
+      state,
+    });
+    S.chasterOk=true; el("chasterBanner").style.display="none";
+  }catch(e){
+    S.chasterOk=false;
+    el("chasterBanner").textContent = "Couldn't reach Chaster from the browser (it may block web apps, or the token is wrong). The Bluetooth unlock below still works.";
+    el("chasterBanner").style.display="block";
+    S.lockState=null; refreshUnlockEnabled();
+  }
+}
+
+// ---- Wiring ----
+el("connectRow").addEventListener("click", connect);
+el("unlockBtn").addEventListener("click", unlock);
+el("saveBtn").addEventListener("click", ()=>{
+  settings.token = el("token").value.trim();
+  settings.lockId = el("lockId").value.trim();
+  settings.voltage = parseInt(el("voltage").value,10)||0;
+  el("settings").open=false;
+  setStatus("Saved.");
+  refreshChaster();
+});
+
+function init(){
+  if(!bleSupported()) el("unsupported").style.display="block";
+  el("token").value = settings.token;
+  el("lockId").value = settings.lockId;
+  el("voltage").value = settings.voltage;
+  refreshChaster();
+  setInterval(()=>{ if(settings.token) refreshChaster(); }, 15000);
+}
+init();
+</script>
+</body>
+</html>

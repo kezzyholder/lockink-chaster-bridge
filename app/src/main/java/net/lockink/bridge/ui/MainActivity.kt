@@ -50,27 +50,46 @@ class MainActivity : AppCompatActivity() {
         settings = Settings(this)
 
         requestRuntimePermissions()
-        loadIntoUi()
+        updateLoginState()
 
         binding.loginButton.setOnClickListener { startLogin() }
         binding.logoutButton.setOnClickListener {
             settings.clearSession()
-            loadIntoUi()
+            updateLoginState()
             toast("Logged out")
         }
 
-        binding.saveButton.setOnClickListener { saveFromUi(); toast("Saved") }
+        binding.settingsButton.setOnClickListener { showSettingsDialog() }
 
         binding.unlockButton.setOnClickListener { unlockPod() }
 
         binding.connectRow.setOnClickListener { connectPod() }
     }
 
+    /** Advanced settings (developer token, lock ID, unlock voltage) in a dialog. */
+    private fun showSettingsDialog() {
+        val dlg = net.lockink.bridge.databinding.DialogSettingsBinding.inflate(layoutInflater)
+        dlg.tokenInput.setText(settings.chasterToken)
+        dlg.lockIdInput.setText(settings.lockId)
+        dlg.voltageInput.setText(settings.unlockVoltage.toString())
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle(R.string.btn_settings)
+            .setView(dlg.root)
+            .setPositiveButton(R.string.btn_save) { _, _ ->
+                settings.chasterToken = dlg.tokenInput.text?.toString()?.trim().orEmpty()
+                settings.lockId = dlg.lockIdInput.text?.toString()?.trim().orEmpty()
+                settings.unlockVoltage = dlg.voltageInput.text?.toString()?.toIntOrNull() ?: 0
+                toast("Saved")
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     // ------------------------------------------------------------------ unlock
 
     /** Open the pod, but only while the Chaster lock is unlocked or hygiene-open. */
     private fun unlockPod() {
-        saveFromUi()
         if (!settings.isLoggedIn) { toast(getString(R.string.unlock_need_login)); return }
 
         val state = currentState
@@ -222,20 +241,10 @@ class MainActivity : AppCompatActivity() {
 
     // -------------------------------------------------------------------- state
 
-    private fun loadIntoUi() {
-        binding.tokenInput.setText(settings.chasterToken)
-        binding.lockIdInput.setText(settings.lockId)
-        binding.voltageInput.setText(settings.unlockVoltage.toString())
-        updateLoginState()
+    private fun setStatus(text: String) {
+        binding.statusText.text = text
+        binding.statusText.visibility = android.view.View.VISIBLE
     }
-
-    private fun saveFromUi() {
-        settings.chasterToken = binding.tokenInput.text?.toString()?.trim().orEmpty()
-        settings.lockId = binding.lockIdInput.text?.toString()?.trim().orEmpty()
-        settings.unlockVoltage = binding.voltageInput.text?.toString()?.toIntOrNull() ?: 0
-    }
-
-    private fun setStatus(text: String) { binding.statusText.text = text }
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private fun requestRuntimePermissions() {

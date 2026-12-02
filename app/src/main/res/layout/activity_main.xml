@@ -153,52 +153,12 @@
                 android:paddingTop="4dp" />
         </LinearLayout>
 
-        <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/hint_token"
-            app:endIconMode="password_toggle"
-            app:passwordToggleEnabled="true">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/tokenInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="textPassword"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/hint_lock_id">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/lockIdInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
-        <com.google.android.material.textfield.TextInputLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/hint_voltage">
-
-            <com.google.android.material.textfield.TextInputEditText
-                android:id="@+id/voltageInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:inputType="number"
-                android:maxLines="1" />
-        </com.google.android.material.textfield.TextInputLayout>
-
         <Button
-            android:id="@+id/saveButton"
+            android:id="@+id/settingsButton"
+            style="?attr/materialButtonOutlinedStyle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/btn_save"
-            android:layout_marginTop="4dp" />
+            android:text="@string/btn_settings" />
 
         <Button
             android:id="@+id/unlockButton"
@@ -226,8 +186,9 @@
             android:layout_marginTop="24dp"
             android:padding="12dp"
             android:background="#11000000"
-            android:text="@string/status_idle"
-            android:textSize="14sp" />
+            android:text=""
+            android:textSize="14sp"
+            android:visibility="gone" />
 
         <TextView
             android:layout_width="match_parent"

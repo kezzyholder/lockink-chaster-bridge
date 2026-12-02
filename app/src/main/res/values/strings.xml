@@ -30,11 +30,12 @@
     <string name="note_connect">To pair: hold the button on the keypod until it flashes, then tap the dot above to connect.</string>
     <string name="note_poweroff">After you\'ve locked back up, hold the keypod button until it powers off to save battery.</string>
 
-    <string name="btn_save">Save settings</string>
+    <string name="btn_settings">Settings</string>
+    <string name="btn_save">Save</string>
+    <string name="settings_note">Advanced: leave the developer token blank if you signed in with Chaster. Leave Lock ID blank to auto-detect. Voltage 0 is a normal unlock.</string>
     <string name="btn_unlock">Unlock pod</string>
     <string name="unlock_blocked_locked">Lock is still locked — the pod can only be opened during an unlock or hygiene opening.</string>
     <string name="unlock_need_login">Sign in with Chaster first.</string>
 
-    <string name="status_idle">Sign in, then Unlock when your Chaster lock is open or in a hygiene opening.</string>
     <string name="footer_note">Your pod has no electronic \"lock\" command — you close it by hand. This app only opens it. Keep a backup key.</string>
 </resources>
