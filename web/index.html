@@ -19,6 +19,7 @@
   .sub{font-size:13px;color:var(--muted);text-align:center;margin:8px 0 20px}
   .row{display:flex;align-items:center;gap:8px}
   .dot{font-size:18px;color:var(--red)}
+  .battery{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
   button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);
          border-radius:10px;padding:12px 14px;cursor:pointer}
   button:hover{border-color:#3a3a44}
@@ -62,6 +63,7 @@
   <div class="row" id="connectRow" style="cursor:pointer;padding:4px 0">
     <span class="dot" id="connectDot">●</span>
     <span id="connectLabel">Pod not connected — tap to connect</span>
+    <span id="battery" class="battery"></span>
   </div>
   <div class="note" id="connectNote">To pair: hold the button on the keypod until it flashes, then tap above to connect.</div>
   <div class="note" id="iosNote"><b>On iOS:</b> Safari and Chrome can't use Bluetooth — open this page in the free <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a> browser to connect your pod.</div>
@@ -129,9 +131,17 @@ function redirectUri(){ return location.origin + location.pathname; }
 const LEGACY_SVC="00008ac0-0000-1000-8000-00805f9b34fb", LEGACY_WRITE="00008ac1-0000-1000-8000-00805f9b34fb", LEGACY_NOTIFY="00008ac2-0000-1000-8000-00805f9b34fb";
 const NEW_SVC="8653000a-43e6-47b7-9cb0-5fc21d4ae340", NEW_NOTIFY="8653000b-43e6-47b7-9cb0-5fc21d4ae340", NEW_WRITE="8653000c-43e6-47b7-9cb0-5fc21d4ae340";
 function openFrames(v){ return [ new Uint8Array([0xAA,0x01,0x01, v&0xFF]), new Uint8Array([0xAA,0x09,0x02,0,0,0,0,0,0,0xFF]) ]; }
-const batteryFrame = new Uint8Array([0xAA,0x03]);
+// Battery requests for both pod generations. Old reply: AA 03 <level>.
+// Mid/new reply: AA .. 05 <level> .. — send both; a pod answers the one it knows.
+function batteryFrames(){ return [ new Uint8Array([0xAA,0x03]), new Uint8Array([0xAA,0x09,0x05,0,0,0,0,0,0,0xFF]) ]; }
+function parseBattery(dv){
+  const n=dv.byteLength;
+  if(n>=3 && dv.getUint8(1)===0x03){ return Math.max(0,Math.min(100, dv.getUint8(2))); }      // old: AA 03 <level>
+  if(n>=4 && dv.getUint8(2)===0x05){ return Math.max(0,Math.min(100, dv.getUint8(3))); }      // mid/new: AA .. 05 <level>
+  return null;
+}
 
-const S = { device:null, server:null, writeChar:null, notifyChar:null, keepAlive:null, lockState:null, account:null };
+const S = { device:null, server:null, writeChar:null, notifyChar:null, keepAlive:null, lockState:null, account:null, battery:null };
 const el = (id)=>document.getElementById(id);
 const settings = {
   get token(){return localStorage.getItem("lb_token")||""}, set token(v){localStorage.setItem("lb_token",v)},
@@ -248,7 +258,7 @@ async function connect(){
     try{ svc=await S.server.getPrimaryService(LEGACY_SVC); S.writeChar=await svc.getCharacteristic(LEGACY_WRITE); S.notifyChar=await svc.getCharacteristic(LEGACY_NOTIFY); }
     catch(e){ svc=null; }
     if(!svc){ svc=await S.server.getPrimaryService(NEW_SVC); S.writeChar=await svc.getCharacteristic(NEW_WRITE); S.notifyChar=await svc.getCharacteristic(NEW_NOTIFY); }
-    try{ await S.notifyChar.startNotifications(); }catch(e){}
+    try{ S.notifyChar.addEventListener("characteristicvaluechanged", onNotify); await S.notifyChar.startNotifications(); }catch(e){}
     setConnected(true); startKeepAlive(); setStatus("Pod connected.");
   }catch(e){
     setConnected(false);
@@ -256,9 +266,23 @@ async function connect(){
   }
 }
 function onDisconnected(){ setConnected(false); stopKeepAlive(); setStatus("Pod disconnected."); }
+function onNotify(e){
+  const b=parseBattery(e.target.value);
+  if(b!==null){ S.battery=b; renderBattery(); }
+}
+function renderBattery(){
+  const span=el("battery");
+  const connected=!!(S.server && S.server.connected);
+  if(!connected || S.battery===null){ span.textContent=""; return; }
+  const icon = S.battery<=15 ? "🪫" : "🔋";
+  span.textContent = icon+" "+S.battery+"%";
+  span.style.color = S.battery<=15 ? "var(--red)" : "var(--muted)";
+}
 function setConnected(on){
   el("connectDot").style.color = on ? "var(--green)" : "var(--red)";
   el("connectLabel").textContent = on ? "Pod connected" : "Pod not connected — tap to connect";
+  if(!on){ S.battery=null; }
+  renderBattery();
   refreshUnlockEnabled();
 }
 async function writeFrame(frame){
@@ -271,7 +295,7 @@ async function writeFrame(frame){
   }catch(e){ try{ if(c.writeValueWithResponse){ await c.writeValueWithResponse(frame); return true; } }catch(_){} return false; }
 }
 async function openPod(){ let any=false; for(const f of openFrames(settings.voltage)){ if(await writeFrame(f)) any=true; } return any; }
-function startKeepAlive(){ stopKeepAlive(); S.keepAlive=setInterval(()=>{ if(S.server && S.server.connected) writeFrame(batteryFrame); },1000); }
+function startKeepAlive(){ stopKeepAlive(); S.keepAlive=setInterval(()=>{ if(S.server && S.server.connected){ for(const f of batteryFrames()) writeFrame(f); } },1000); }
 function stopKeepAlive(){ if(S.keepAlive){ clearInterval(S.keepAlive); S.keepAlive=null; } }
 
 // ---- Unlock (gated by Chaster state when known) ----
