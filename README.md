@@ -96,11 +96,4 @@ manual developer-token field remains as an advanced fallback.
 | `ui/MainActivity.kt` | settings + manual controls |
 | `docs/` | reverse-engineered protocol write-up |
 
-## Status / TODO
-
-- [ ] Confirm the exact unlock byte on the real pod (`voltage` value).
-- [ ] Verify Chaster lock-object field names against a live response (the app
-      logs the raw lock JSON on first poll — check Logcat tag `ChasterRepo`).
-- [ ] Optional: webhook mode instead of polling.
-
-Built for Evan's own device, for interoperability with hardware he owns.
+Built for interoperability with hardware the owner already has.

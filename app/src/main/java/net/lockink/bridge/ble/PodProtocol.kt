@@ -8,7 +8,7 @@ import java.util.UUID
  *
  * Supports both keypod generations:
  *
- *  - **Legacy / oldest family** (e.g. AA-A1002, the pod Evan owns): legacy GATT
+ *  - **Legacy / oldest family** (e.g. AA-A1002, the target pod): legacy GATT
  *    profile (0x8ac0). Oldest frames are `AA 01 01 <voltage>` to open.
  *  - **Mid / newer family** (other AA-A10xx, incl. the AES "new-gen" AA_A1013):
  *    the *open* action is still a PLAINTEXT frame `AA 09 02 … FF`. The newest
@@ -24,7 +24,7 @@ import java.util.UUID
  */
 object PodProtocol {
 
-    /** Advertised BLE name of Evan's pod. The app knows names AA-A1001..AA-A1017. */
+    /** Advertised BLE name of the target pod. The app knows names AA-A1001..AA-A1017. */
     const val DEVICE_NAME = "AA-A1002"
 
     /** Any pod in this family advertises a name beginning with this (dash form). */

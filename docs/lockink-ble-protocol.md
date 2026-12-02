@@ -2,14 +2,14 @@
 
 **Source:** Official Lockink Android app, `app-1117.apk` (71 MB)
 **SHA-256:** `5c125b139269e73e336bae3ecd42438694a0e7ca6709ba335a4bf1419a318ee6`
-**Method:** Static analysis (jadx 1.5.1) + device identification from Evan's Android bug report (dumpstate). GATT packet bytes not yet captured on the wire (no binary btsnoop in the report).
+**Method:** Static analysis (jadx 1.5.1) + device identification from the owner's Android bug report (dumpstate). GATT packet bytes not yet captured on the wire (no binary btsnoop in the report).
 **Date:** 2026-12-02
 
 ---
 
-## 0.1 Evan's actual pod — CONFIRMED
+## 0.1 The target pod — CONFIRMED
 
-From the Android bug report, Evan's pod advertises over BLE as **`AA-A1002`** (MAC OUI `ED:2F:13`). In the app this is `DEVICE_NAME_TWO`, which maps to the **oldest, plaintext protocol family** — so:
+From the Android bug report, the target pod advertises over BLE as **`AA-A1002`** (MAC OUI `ED:2F:13`). In the app this is `DEVICE_NAME_TWO`, which maps to the **oldest, plaintext protocol family** — so:
 
 - **No encryption, no AES key, no session token, no pairing/PIN** for this pod. (The AES/token machinery in §3b applies only to the newest model `AA_A1013`; it does **not** apply here.)
 - **The app only ever sends an UNLOCK command over BLE. There is no "lock" command.** In `DeviceControlActivity`, when the user "locks" an `AA-A1002`, the code path is literally `if (locking) return;` — it sends nothing. **Closing the pod is mechanical** (you push the shackle shut by hand); the electronics only *release* it. This matches how a hygiene opening works in practice: the bridge opens the pod, you close it by hand afterwards.
