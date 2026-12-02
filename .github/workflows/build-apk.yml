@@ -48,11 +48,13 @@ jobs:
           CHASTER_CLIENT_SECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
-      - name: Name the APK with its version
+      - name: Collect release files
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk \
              "dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk"
+          cp web/index.html \
+             "dist/lockink-bridge-v${{ steps.ver.outputs.version }}.html"
 
       - name: Upload APK (Actions artifact)
         uses: actions/upload-artifact@v4
@@ -66,17 +68,25 @@ jobs:
         with:
           tag_name: v${{ steps.ver.outputs.version }}
           name: Lockink Bridge v${{ steps.ver.outputs.version }}
-          files: dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk
+          files: |
+            dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk
+            dist/lockink-bridge-v${{ steps.ver.outputs.version }}.html
           body: |
             **Lockink Bridge v${{ steps.ver.outputs.version }}** — opens your Lockink keypod when Chaster unlocks it or starts a hygiene opening.
 
-            ## Install
-            1. On your Android phone, download the `.apk` below.
+            ## Android app (recommended)
+            1. Download the `.apk` below on your Android phone.
             2. Open it; if prompted, allow installing from this source.
             3. Open the app, tap **Login with Chaster**, and sign in.
 
+            ## Web version (any device with Chrome/Edge + Bluetooth)
+            Open the web app over https: **https://kezzyholder.github.io/lockink-chaster-bridge/**
+            Works on Android, Windows, macOS, Linux and ChromeOS in Chrome or Edge. (iPhone/iPad can't do Web Bluetooth.)
+            The `.html` file below is the same app — but it must be served over https, so use the link above rather than opening the downloaded file from disk.
+            In the web version, paste a Chaster **developer token** under Settings (the login button is app-only).
+
             ## Pairing the pod
-            - Hold the button on the keypod until it flashes, then tap the connect dot in the app.
+            - Hold the button on the keypod until it flashes, then tap the connect dot.
             - After you've locked back up, hold the keypod button until it powers off to save battery.
 
             Works with both keypod generations. The big indicator shows green (unlocked / no active lock), yellow (hygiene opening) or red (locked). Keep a backup key — this app only opens the pod; closing it is mechanical.
