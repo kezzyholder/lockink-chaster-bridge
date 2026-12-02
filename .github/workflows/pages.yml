@@ -34,6 +34,18 @@ jobs:
         with:
           enablement: true
 
+      - name: Inject Chaster OAuth client id
+        env:
+          CID: ${{ secrets.CHASTER_CLIENT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os
+          p = "web/index.html"
+          s = open(p).read().replace("__CHASTER_CLIENT_ID__", os.environ.get("CID",""))
+          open(p, "w").write(s)
+          print("Injected client id present:", bool(os.environ.get("CID")))
+          PY
+
       - name: Upload web/ as the Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

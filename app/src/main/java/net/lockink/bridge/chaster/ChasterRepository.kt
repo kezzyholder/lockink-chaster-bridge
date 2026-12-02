@@ -85,6 +85,14 @@ class ChasterRepository(private val api: ChasterApi) {
     private val openEvents = setOf("temporary_opening_opened")
     private val resumeEvents = setOf("temporary_opening_locked", "temporary_opening_locked_late")
 
+    /** The signed-in account's username, or null if it can't be read. */
+    suspend fun fetchAccountName(): String? = try {
+        api.getProfile().username
+    } catch (e: Exception) {
+        Log.w(TAG, "getProfile failed: ${e.message}")
+        null
+    }
+
     suspend fun resolveLockId(configuredId: String?): String? {
         if (!configuredId.isNullOrBlank()) return configuredId
         return try {
