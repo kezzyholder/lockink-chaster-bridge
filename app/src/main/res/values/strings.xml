@@ -3,6 +3,15 @@
     <string name="app_name">Lockink Bridge</string>
     <string name="subtitle">Opens your Lockink pod when Chaster unlocks it or a hygiene opening starts.</string>
 
+    <string name="pod_connected">Pod connected</string>
+    <string name="pod_disconnected">Pod not connected — tap to connect</string>
+    <string name="pod_connecting">Connecting to pod…</string>
+
+    <string name="info_account_default">Account: —</string>
+    <string name="info_lock_default">Lock: —</string>
+    <string name="info_time_default">Time remaining: —</string>
+    <string name="info_keyholder_default">Keyholder: —</string>
+
     <string name="btn_login">Login with Chaster</string>
     <string name="btn_logout">Log out</string>
     <string name="login_signed_out">Not signed in</string>

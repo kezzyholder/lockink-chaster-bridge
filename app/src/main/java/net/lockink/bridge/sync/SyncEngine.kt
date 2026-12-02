@@ -3,7 +3,7 @@ package net.lockink.bridge.sync
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.delay
-import net.lockink.bridge.ble.PodBleManager
+import net.lockink.bridge.ble.PodConnection
 import net.lockink.bridge.chaster.ChasterApi
 import net.lockink.bridge.chaster.ChasterRepository
 import net.lockink.bridge.config.Settings
@@ -92,33 +92,11 @@ class SyncEngine(
         )
     }
 
-    /** Connect to the pod and send the open command. Returns (actionText, battery%). */
+    /** Connect to the pod (shared connection) and send the open command. */
     private suspend fun openPod(): Pair<String, Int?> {
-        val ble = PodBleManager(context)
-        if (!ble.isBluetoothOn) return "Bluetooth is off — could not open" to null
-
-        var mac = settings.podMac.ifBlank { null }
-        if (mac == null) {
-            mac = ble.scanForPod()
-            if (mac != null) settings.podMac = mac
-        }
-        if (mac == null) return "Pod not found (scan timed out)" to null
-
-        val connected = ble.connect(mac)
-        if (!connected) {
-            // MAC may have changed; clear it so next time we rescan.
-            settings.podMac = ""
-            return "Could not connect to pod" to null
-        }
-
-        return try {
-            val battery = ble.readBattery()
-            val sent = ble.open(settings.unlockVoltage)
-            Log.i(TAG, "Pod open sent=$sent battery=$battery")
-            (if (sent) "Opened pod" else "Open command rejected") to battery
-        } finally {
-            ble.disconnect()
-        }
+        val result = PodConnection.open(context, settings)
+        Log.i(TAG, "Pod open: ${result.first} battery=${result.second}")
+        return result
     }
 
     /** Force an open regardless of Chaster state (manual button / hygiene test). */

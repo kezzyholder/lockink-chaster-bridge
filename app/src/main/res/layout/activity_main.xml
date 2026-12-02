@@ -11,6 +11,37 @@
         android:orientation="vertical"
         android:padding="20dp">
 
+        <!-- Pod connect indicator (top-left): red = disconnected, green = connected. Tap to connect. -->
+        <LinearLayout
+            android:id="@+id/connectRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:paddingTop="4dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/connectDot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="●"
+                android:textSize="18sp"
+                android:textColor="#D32F2F"
+                android:paddingEnd="8dp"
+                android:paddingRight="8dp" />
+
+            <TextView
+                android:id="@+id/connectLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/pod_disconnected"
+                android:textSize="14sp" />
+        </LinearLayout>
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -56,6 +87,48 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/btn_logout" />
+        </LinearLayout>
+
+        <!-- Chaster account / lock info -->
+        <LinearLayout
+            android:id="@+id/infoCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="#11000000"
+            android:padding="12dp"
+            android:layout_marginBottom="16dp">
+
+            <TextView
+                android:id="@+id/infoAccount"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/info_account_default"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/infoLock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/info_lock_default"
+                android:textSize="14sp"
+                android:paddingTop="4dp" />
+
+            <TextView
+                android:id="@+id/infoTime"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/info_time_default"
+                android:textSize="14sp"
+                android:paddingTop="4dp" />
+
+            <TextView
+                android:id="@+id/infoKeyholder"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/info_keyholder_default"
+                android:textSize="14sp"
+                android:paddingTop="4dp" />
         </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout

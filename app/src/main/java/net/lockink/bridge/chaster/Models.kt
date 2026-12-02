@@ -22,13 +22,29 @@ data class Lock(
     val isAllowedToUnlock: Boolean? = null,
     /** Active extensions on the lock, including the hygiene/temporary-opening one. */
     val extensions: List<LockExtension>? = null,
+    /** Lock name. */
     val title: String? = null,
+    /** ISO-8601 time the lock ends (null if hidden/indefinite). */
+    val endDate: String? = null,
+    val startDate: String? = null,
+    /** Whether the wearer is allowed to see the remaining time. */
+    val displayRemainingTime: Boolean? = null,
+    /** The keyholder; null means a self-lock. */
+    val keyholder: ChasterUser? = null,
+    /** The wearer (the signed-in user, for this app). */
+    val user: ChasterUser? = null,
 ) {
     val isLocked: Boolean get() = status.equals("locked", ignoreCase = true)
     val isUnlocked: Boolean
         get() = status.equals("unlocked", ignoreCase = true) ||
                 status.equals("archived", ignoreCase = true)
 }
+
+@JsonClass(generateAdapter = true)
+data class ChasterUser(
+    @Json(name = "_id") val id: String? = null,
+    val username: String? = null,
+)
 
 @JsonClass(generateAdapter = true)
 data class LockExtension(
