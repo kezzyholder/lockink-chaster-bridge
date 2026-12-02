@@ -10,72 +10,63 @@ import android.util.Log
  *   - the lock is unlocked/archived (the session ended), or
  *   - a hygiene / temporary opening is currently active.
  * Otherwise CLOSED (which for this pod means "do nothing" — closing is manual).
+ *
+ * Auth is handled by the [ChasterApi] interceptor, so no token is passed here.
  */
-class ChasterRepository(
-    private val api: ChasterApi = ChasterApi.create(),
-) {
+class ChasterRepository(private val api: ChasterApi) {
+
     data class PodIntent(
         val shouldBeOpen: Boolean,
         val lockStatus: String?,
         val hygieneOpen: Boolean,
-        val batteryHintEvents: List<String> = emptyList(),
     )
 
     /** Hygiene-opening action-log types (from Chaster docs / action-logs). */
     private val openEvents = setOf("temporary_opening_opened")
     private val resumeEvents = setOf("temporary_opening_locked", "temporary_opening_locked_late")
 
-    suspend fun resolveLockId(token: String, configuredId: String?): String? {
+    suspend fun resolveLockId(configuredId: String?): String? {
         if (!configuredId.isNullOrBlank()) return configuredId
-        // Fall back to the user's first active lock.
         return try {
-            api.getLocks(ChasterApi.bearer(token)).firstOrNull()?.id
+            api.getLocks().firstOrNull()?.id
         } catch (e: Exception) {
             Log.w(TAG, "getLocks failed: ${e.message}")
             null
         }
     }
 
-    suspend fun fetchIntent(token: String, lockId: String, logRaw: Boolean = false): PodIntent? {
-        val auth = ChasterApi.bearer(token)
+    suspend fun fetchIntent(lockId: String, logRaw: Boolean = false): PodIntent? {
         val lock = try {
-            api.getLock(auth, lockId)
+            api.getLock(lockId)
         } catch (e: Exception) {
             Log.w(TAG, "getLock failed: ${e.message}")
             return null
         }
         if (logRaw) Log.i(TAG, "lock status=${lock.status} extensions=${lock.extensions}")
 
-        val hygieneOpen = detectHygieneOpen(auth, lockId, lock)
-        val shouldBeOpen = lock.isUnlocked || hygieneOpen
+        val hygieneOpen = detectHygieneOpen(lockId, lock)
         return PodIntent(
-            shouldBeOpen = shouldBeOpen,
+            shouldBeOpen = lock.isUnlocked || hygieneOpen,
             lockStatus = lock.status,
             hygieneOpen = hygieneOpen,
         )
     }
 
     /**
-     * Determine whether a hygiene (temporary) opening is currently active.
-     * Primary signal: the temporary-opening extension's state on the lock.
-     * Fallback: the most recent temporary-opening event in history is an "open"
-     * with no matching "resume" after it.
+     * Whether a hygiene (temporary) opening is currently active.
+     * Primary: the temporary-opening extension's state. Fallback: the most recent
+     * temporary-opening event in history is an "open" with no later "resume".
      */
-    private suspend fun detectHygieneOpen(auth: String, lockId: String, lock: Lock): Boolean {
-        // 1) Extension state, if present and understood.
+    private suspend fun detectHygieneOpen(lockId: String, lock: Lock): Boolean {
         lock.extensions?.firstOrNull { it.slug?.contains("temporary", true) == true }
             ?.userData?.let { data ->
                 (data["isOpen"] as? Boolean)?.let { return it }
                 (data["opened"] as? Boolean)?.let { return it }
             }
 
-        // 2) History fallback.
         return try {
-            val history = api.getHistory(auth, lockId).results.orEmpty()
-            // results are newest-first; find the latest temporary-opening event.
-            val latest = history.firstOrNull {
-                it.type in openEvents || it.type in resumeEvents
-            }
+            val history = api.getHistory(lockId).results.orEmpty()
+            val latest = history.firstOrNull { it.type in openEvents || it.type in resumeEvents }
             latest?.type in openEvents
         } catch (e: Exception) {
             Log.w(TAG, "getHistory failed: ${e.message}")

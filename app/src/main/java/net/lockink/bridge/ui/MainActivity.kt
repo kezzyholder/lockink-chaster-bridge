@@ -1,7 +1,9 @@
 package net.lockink.bridge.ui
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
@@ -13,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.lockink.bridge.config.Settings
 import net.lockink.bridge.databinding.ActivityMainBinding
+import net.lockink.bridge.oauth.ChasterOAuth
 import net.lockink.bridge.sync.BridgeService
 import net.lockink.bridge.sync.SyncEngine
 
@@ -23,7 +26,7 @@ class MainActivity : AppCompatActivity() {
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* result handled lazily when an action needs them */ }
+    ) { }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,11 +37,18 @@ class MainActivity : AppCompatActivity() {
         requestRuntimePermissions()
         loadIntoUi()
 
+        binding.loginButton.setOnClickListener { startLogin() }
+        binding.logoutButton.setOnClickListener {
+            settings.clearSession()
+            loadIntoUi()
+            toast("Logged out")
+        }
+
         binding.saveButton.setOnClickListener { saveFromUi(); toast("Saved") }
 
         binding.startButton.setOnClickListener {
             saveFromUi()
-            if (!settings.isConfigured) { toast("Enter your Chaster token first"); return@setOnClickListener }
+            if (!settings.isConfigured) { toast("Sign in with Chaster first"); return@setOnClickListener }
             BridgeService.start(this)
             setStatus("Bridge running — syncing every ${settings.pollIntervalSec}s")
         }
@@ -60,11 +70,46 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        updateLoginState() // reflect a session created by AuthActivity
+    }
+
+    // ------------------------------------------------------------------- OAuth
+
+    private fun startLogin() {
+        if (!ChasterOAuth.isConfigured) {
+            toast(getString(net.lockink.bridge.R.string.login_not_configured))
+            return
+        }
+        val state = ChasterOAuth.randomState()
+        settings.oauthState = state
+        val url = ChasterOAuth.buildAuthUrl(state)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())))
+        } catch (e: Exception) {
+            toast("No browser available to sign in")
+        }
+    }
+
+    private fun updateLoginState() {
+        val signedIn = settings.isLoggedIn
+        binding.loginStatus.setText(
+            if (signedIn) net.lockink.bridge.R.string.login_signed_in
+            else net.lockink.bridge.R.string.login_signed_out
+        )
+        binding.loginButton.isEnabled = !signedIn
+        binding.logoutButton.isEnabled = signedIn
+    }
+
+    // -------------------------------------------------------------------- state
+
     private fun loadIntoUi() {
         binding.tokenInput.setText(settings.chasterToken)
         binding.lockIdInput.setText(settings.lockId)
         binding.voltageInput.setText(settings.unlockVoltage.toString())
         binding.pollInput.setText(settings.pollIntervalSec.toString())
+        updateLoginState()
     }
 
     private fun saveFromUi() {

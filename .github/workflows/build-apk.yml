@@ -32,6 +32,9 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build debug APK
+        env:
+          CHASTER_CLIENT_ID: ${{ secrets.CHASTER_CLIENT_ID }}
+          CHASTER_CLIENT_SECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
