@@ -25,30 +25,43 @@ Chaster API  ──poll──▶  SyncEngine  ──BLE open──▶  Lockink p
   [`docs/lockink-ble-protocol.md`](docs/lockink-ble-protocol.md).
   - Open: `AA 01 01 <voltage>` (voltage `0` by default)
   - Battery: `AA 03` → reply `AA 03 <level>`
-- **Chaster side.** Polls `GET /locks/{id}` (and the lock history) with your
-  personal **developer token**. Opens the pod on transition to unlocked or when
-  a `temporary_opening_opened` (hygiene) event is active.
+- **Chaster side.** Each user signs in with their own Chaster account via OAuth
+  (`Login with Chaster`). Polls `GET /locks/{id}` (and the lock history). Opens
+  the pod on transition to unlocked or when a `temporary_opening_opened`
+  (hygiene) event is active.
+
+## Sign-in (OAuth)
+
+Any Chaster user signs in with their own account via **Login with Chaster**
+(OAuth 2 / Keycloak authorization-code flow) — no per-user developer token. A
+manual developer-token field remains as an advanced fallback.
+
+- Redirect URI (register this on the Chaster OAuth app): **`lockinkbridge://auth`**
+- Scopes: `openid profile locks:read offline_access`
+- The app's OAuth client id/secret are injected into `BuildConfig` at build time
+  from a gitignored `secrets.properties` (local) or GitHub Actions secrets
+  `CHASTER_CLIENT_ID` / `CHASTER_CLIENT_SECRET` (CI). See `secrets.properties.example`.
 
 ## Setup
 
-1. **Build/install.** Open the project in Android Studio (Giraffe+), let it sync,
-   and run on your phone. (CLI: `./gradlew assembleDebug`.)
-2. **Get a Chaster developer token.** Chaster developer interface → your
-   application → **Tokens** → generate a developer token.
-3. **In the app:** paste the token, optionally a specific Lock ID (blank =
-   auto-detect your first active lock), then **Save**.
-4. **Test:** tap **Test: open pod now** with the pod nearby to confirm it pops.
-   If `AA 01 01 00` doesn't open it, bump the **unlock voltage** field a little.
-5. **Start bridge.** Runs as a foreground service and keeps the pod in sync with
-   Chaster. Survives reboots once configured.
+1. **Get the APK.** Repo's **Actions** tab → latest **Build APK** run →
+   **Artifacts** → `lockink-bridge-debug-apk`. (Or build locally: copy
+   `secrets.properties.example` to `secrets.properties`, fill in your client
+   id/secret, then `./gradlew assembleDebug`.)
+2. **Install** on your phone (allow installing from this source).
+3. **Login with Chaster**; optionally set a specific Lock ID (blank auto-detects
+   your first active lock).
+4. **Test:** tap **Test: open pod now** with the pod nearby. If `AA 01 01 00`
+   doesn't open it, bump the **unlock voltage** field a little.
+5. **Start bridge.** Foreground service; keeps the pod in sync and survives reboots.
 
 ## Security
 
-- The Chaster token is stored only in Android **EncryptedSharedPreferences** on
-  your device. It is **never** written to the repo or any commit.
+- Tokens are stored only in Android **EncryptedSharedPreferences** on the device.
+- The OAuth client secret is shipped in the APK (an accepted tradeoff for a
+  no-backend mobile app) but is **not** committed to the repo — it's injected at
+  build time from gitignored local secrets or CI secrets.
 - `secrets.properties` / `local.properties` are gitignored.
-- If a token has ever been shared in plain text (chat, etc.), rotate it in
-  Chaster once things work.
 
 ## Project layout
 
