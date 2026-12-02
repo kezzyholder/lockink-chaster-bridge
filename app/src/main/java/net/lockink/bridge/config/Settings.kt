@@ -100,5 +100,6 @@ class Settings(context: Context) {
         private const val KEY_VOLTAGE = "unlock_voltage"
         private const val KEY_POLL = "poll_interval_sec"
         private const val KEY_HOLD = "hold_open_sec"
+        private const val KEY_AUTOLOCK = "auto_lock_sec"
     }
 }
