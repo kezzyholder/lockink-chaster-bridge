@@ -23,6 +23,8 @@ class ChasterRepository(private val api: ChasterApi) {
         val hygieneOpen: Boolean,
     )
 
+    enum class LockState { UNLOCKED, HYGIENE_OPEN, LOCKED }
+
     /** Human-readable lock details for the UI. */
     data class LockInfo(
         val username: String?,
@@ -30,6 +32,7 @@ class ChasterRepository(private val api: ChasterApi) {
         val status: String?,
         val remaining: String,
         val keyholder: String,
+        val state: LockState,
     )
 
     suspend fun fetchLockInfo(lockId: String): LockInfo? {
@@ -39,12 +42,19 @@ class ChasterRepository(private val api: ChasterApi) {
             Log.w(TAG, "getLock (info) failed: ${e.message}")
             return null
         }
+        val hygiene = !lock.isUnlocked && detectHygieneOpen(lockId, lock)
+        val state = when {
+            lock.isUnlocked -> LockState.UNLOCKED
+            hygiene -> LockState.HYGIENE_OPEN
+            else -> LockState.LOCKED
+        }
         return LockInfo(
             username = lock.user?.username,
             lockName = lock.title,
             status = lock.status,
             remaining = formatRemaining(lock),
             keyholder = lock.keyholder?.username ?: "Self-Lock",
+            state = state,
         )
     }
 

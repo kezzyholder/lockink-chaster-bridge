@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.lockink.bridge.R
@@ -31,10 +32,13 @@ class MainActivity : AppCompatActivity() {
 
     private val green = Color.parseColor("#388E3C")
     private val red = Color.parseColor("#D32F2F")
+    private val amber = Color.parseColor("#F9A825")
 
     private val connectionListener: (Boolean) -> Unit = { connected ->
         runOnUiThread { updateConnectIndicator(connected) }
     }
+
+    private var infoJob: Job? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -72,10 +76,10 @@ class MainActivity : AppCompatActivity() {
 
         binding.testOpenButton.setOnClickListener {
             saveFromUi()
-            setStatus("Opening pod…")
+            setStatus("Opening pod (holding ${settings.holdOpenSec}s)…")
             lifecycleScope.launch {
-                val result = withContext(Dispatchers.Default) {
-                    SyncEngine(applicationContext, settings).manualOpen()
+                val result = withContext(Dispatchers.IO) {
+                    PodConnection.open(applicationContext, settings).first
                 }
                 setStatus(result)
                 updateConnectIndicator(PodConnection.isConnected)
@@ -90,12 +94,13 @@ class MainActivity : AppCompatActivity() {
         updateLoginState() // reflect a session created by AuthActivity
         PodConnection.addListener(connectionListener)
         updateConnectIndicator(PodConnection.isConnected)
-        if (settings.isLoggedIn) loadChasterInfo()
+        startInfoRefresh()
     }
 
     override fun onPause() {
         super.onPause()
         PodConnection.removeListener(connectionListener)
+        infoJob?.cancel()
     }
 
     // ------------------------------------------------------------- pod connect
@@ -120,21 +125,38 @@ class MainActivity : AppCompatActivity() {
 
     // ------------------------------------------------------------ chaster info
 
-    private fun loadChasterInfo() {
-        lifecycleScope.launch {
-            val info = withContext(Dispatchers.IO) {
-                val repo = ChasterRepository(ChasterApi.create(settings))
-                val lockId = repo.resolveLockId(settings.lockId.ifBlank { null }) ?: return@withContext null
-                if (settings.lockId.isBlank()) settings.lockId = lockId
-                repo.fetchLockInfo(lockId)
-            }
-            if (info != null) {
-                binding.infoAccount.text = "Account: ${info.username ?: "—"}"
-                binding.infoLock.text = "Lock: ${info.lockName ?: "—"}"
-                binding.infoTime.text = "Time remaining: ${info.remaining}"
-                binding.infoKeyholder.text = "Keyholder: ${info.keyholder}"
+    /** Refresh lock info + state indicator now, and every 15s while visible. */
+    private fun startInfoRefresh() {
+        infoJob?.cancel()
+        if (!settings.isLoggedIn) return
+        infoJob = lifecycleScope.launch {
+            while (true) {
+                val info = withContext(Dispatchers.IO) {
+                    val repo = ChasterRepository(ChasterApi.create(settings))
+                    val lockId = repo.resolveLockId(settings.lockId.ifBlank { null })
+                        ?: return@withContext null
+                    if (settings.lockId.isBlank()) settings.lockId = lockId
+                    repo.fetchLockInfo(lockId)
+                }
+                if (info != null) applyLockInfo(info)
+                kotlinx.coroutines.delay(15_000)
             }
         }
+    }
+
+    private fun applyLockInfo(info: ChasterRepository.LockInfo) {
+        binding.infoAccount.text = "Account: ${info.username ?: "—"}"
+        binding.infoLock.text = "Lock: ${info.lockName ?: "—"}"
+        binding.infoTime.text = "Time remaining: ${info.remaining}"
+        binding.infoKeyholder.text = "Keyholder: ${info.keyholder}"
+
+        val (res, color) = when (info.state) {
+            ChasterRepository.LockState.UNLOCKED -> R.string.state_unlocked to green
+            ChasterRepository.LockState.HYGIENE_OPEN -> R.string.state_hygiene to amber
+            ChasterRepository.LockState.LOCKED -> R.string.state_locked to red
+        }
+        binding.lockStateBig.setText(res)
+        binding.lockStateBig.setTextColor(color)
     }
 
     // ------------------------------------------------------------------- OAuth

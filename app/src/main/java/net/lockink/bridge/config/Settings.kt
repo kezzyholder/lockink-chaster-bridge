@@ -77,6 +77,11 @@ class Settings(context: Context) {
         get() = prefs.getInt(KEY_POLL, 30)
         set(v) = prefs.edit().putInt(KEY_POLL, v.coerceAtLeast(10)).apply()
 
+    /** How long to hold the pod open (resend the open command) before it relocks. */
+    var holdOpenSec: Int
+        get() = prefs.getInt(KEY_HOLD, 10)
+        set(v) = prefs.edit().putInt(KEY_HOLD, v.coerceIn(1, 60)).apply()
+
     val isConfigured: Boolean get() = isLoggedIn || chasterToken.isNotBlank()
 
     companion object {
@@ -89,5 +94,6 @@ class Settings(context: Context) {
         private const val KEY_POD_MAC = "pod_mac"
         private const val KEY_VOLTAGE = "unlock_voltage"
         private const val KEY_POLL = "poll_interval_sec"
+        private const val KEY_HOLD = "hold_open_sec"
     }
 }

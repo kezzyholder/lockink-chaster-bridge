@@ -73,10 +73,13 @@ class SyncEngine(
 
         val wasOpen = lastShouldBeOpen
         if (intent.shouldBeOpen && wasOpen != true) {
-            // Transition into "should be open" -> actuate the pod.
+            // Transition into "should be open" -> actuate the pod (held open).
             val result = openPod()
             podAction = result.first
             battery = result.second
+        } else if (!intent.shouldBeOpen && wasOpen == true) {
+            // Relocked -> keep the link briefly, then disconnect to save battery.
+            PodConnection.disconnectAfter(5)
         }
         lastShouldBeOpen = intent.shouldBeOpen
 
