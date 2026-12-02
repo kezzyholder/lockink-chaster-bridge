@@ -26,7 +26,9 @@
     <string name="hint_token">Developer token (advanced / optional)</string>
     <string name="hint_lock_id">Lock ID (optional — leave blank to auto-detect)</string>
     <string name="hint_voltage">Unlock voltage (0)</string>
-    <string name="hint_hold">Hold open secs (10)</string>
+
+    <string name="note_connect">To pair: hold the button on the keypod until it flashes, then tap the dot above to connect.</string>
+    <string name="note_poweroff">After you\'ve locked back up, hold the keypod button until it powers off to save battery.</string>
 
     <string name="btn_save">Save settings</string>
     <string name="btn_unlock">Unlock pod</string>

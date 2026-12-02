@@ -73,7 +73,7 @@ class PodBleManager(private val context: Context) {
         val cb = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
                 val name = result.device.name ?: result.scanRecord?.deviceName
-                if (name != null && name.startsWith(PodProtocol.DEVICE_NAME_PREFIX)) {
+                if (PodProtocol.matchesPodName(name)) {
                     Log.i(TAG, "Found pod $name @ ${result.device.address}")
                     if (!found.isCompleted) found.complete(result.device.address)
                 }
@@ -132,20 +132,33 @@ class PodBleManager(private val context: Context) {
 
     // ----------------------------------------------------------------- actions
 
-    /** Send the unlock/open command. Returns true if the write was dispatched. */
+    /**
+     * Send the unlock/open command. We write BOTH plaintext open dialects so the
+     * same code opens an oldest pod (`AA 01 01`) and a newer one (`AA 09 02`);
+     * each pod actuates on the frame it understands and ignores the other.
+     * Returns true if at least one write was dispatched.
+     */
     @SuppressLint("MissingPermission")
-    fun open(voltage: Int = 0): Boolean = writeCommand(PodProtocol.openCommand(voltage))
+    fun open(voltage: Int = 0): Boolean {
+        var any = false
+        for (frame in PodProtocol.openFrames(voltage)) {
+            if (writeCommand(frame)) any = true
+        }
+        return any
+    }
 
     /** Lightweight keep-alive write (battery request) to hold the link active. */
     @SuppressLint("MissingPermission")
-    fun ping(): Boolean = writeCommand(PodProtocol.batteryCommand())
+    fun ping(): Boolean = writeCommand(PodProtocol.batteryCommandOld())
 
     /** Request battery level; suspends until the pod replies (or times out → null). */
     @SuppressLint("MissingPermission")
     suspend fun readBattery(timeoutMs: Long = 6_000): Int? {
         val deferred = CompletableDeferred<Int>()
         batteryDeferred = deferred
-        if (!writeCommand(PodProtocol.batteryCommand())) return null
+        var sent = false
+        for (frame in PodProtocol.batteryFrames()) if (writeCommand(frame)) sent = true
+        if (!sent) return null
         return try {
             withTimeout(timeoutMs) { deferred.await() }
         } catch (e: TimeoutCancellationException) {
@@ -220,9 +233,21 @@ class PodBleManager(private val context: Context) {
 
         @SuppressLint("MissingPermission")
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
-            val service = g.getService(PodProtocol.SERVICE_UUID)
-            writeChar = service?.getCharacteristic(PodProtocol.WRITE_UUID)
-            notifyChar = service?.getCharacteristic(PodProtocol.NOTIFY_UUID)
+            // Legacy profile (oldest + mid pods) first, then the newer 128-bit one.
+            var service = g.getService(PodProtocol.SERVICE_UUID)
+            if (service != null) {
+                writeChar = service.getCharacteristic(PodProtocol.WRITE_UUID)
+                notifyChar = service.getCharacteristic(PodProtocol.NOTIFY_UUID)
+                Log.i(TAG, "Using legacy GATT profile")
+            }
+            if (writeChar == null || notifyChar == null) {
+                service = g.getService(PodProtocol.SERVICE_UUID_NEW)
+                if (service != null) {
+                    writeChar = service.getCharacteristic(PodProtocol.WRITE_UUID_NEW)
+                    notifyChar = service.getCharacteristic(PodProtocol.NOTIFY_UUID_NEW)
+                    Log.i(TAG, "Using new-gen GATT profile")
+                }
+            }
 
             val ok = writeChar != null && notifyChar != null
             if (ok) {
