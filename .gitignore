@@ -1,0 +1,19 @@
+# Secrets — never commit
+secrets.properties
+local.properties
+*.keystore
+*.jks
+
+# Gradle / build
+.gradle/
+build/
+captures/
+.cxx/
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.DS_Store
+
+# Logs
+*.log

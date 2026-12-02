@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lockink Bridge</string>
+    <string name="subtitle">Opens your Lockink pod when Chaster unlocks it or a hygiene opening starts.</string>
+
+    <string name="hint_token">Chaster developer token</string>
+    <string name="hint_lock_id">Lock ID (optional — leave blank to auto-detect)</string>
+    <string name="hint_voltage">Unlock voltage (0)</string>
+    <string name="hint_poll">Poll seconds (30)</string>
+
+    <string name="btn_save">Save settings</string>
+    <string name="btn_start">Start bridge</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_test_open">Test: open pod now</string>
+
+    <string name="status_idle">Idle. Enter your Chaster token, then Start.</string>
+    <string name="footer_note">Your pod has no electronic \"lock\" command — you close it by hand. This app only opens it. Keep a backup key.</string>
+</resources>
