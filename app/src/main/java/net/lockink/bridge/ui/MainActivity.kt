@@ -100,7 +100,12 @@ class MainActivity : AppCompatActivity() {
 
     private suspend fun fetchState(): ChasterRepository.LockState? {
         val repo = ChasterRepository(ChasterApi.create(settings))
-        val lockId = repo.resolveLockId(settings.lockId.ifBlank { null }) ?: return currentState
+        // No active (or configured) lock → unlocked.
+        val lockId = repo.resolveLockId(settings.lockId.ifBlank { null })
+            ?: ChasterRepository.noLockInfo().let {
+                runOnUiThread { applyLockInfo(it) }
+                return it.state
+            }
         val info = repo.fetchLockInfo(lockId) ?: return currentState
         runOnUiThread { applyLockInfo(info) }
         return info.state
@@ -150,9 +155,9 @@ class MainActivity : AppCompatActivity() {
             while (true) {
                 val info = withContext(Dispatchers.IO) {
                     val repo = ChasterRepository(ChasterApi.create(settings))
+                    // No active (or configured) lock → treat as unlocked.
                     val lockId = repo.resolveLockId(settings.lockId.ifBlank { null })
-                        ?: return@withContext null
-                    if (settings.lockId.isBlank()) settings.lockId = lockId
+                        ?: return@withContext ChasterRepository.noLockInfo()
                     repo.fetchLockInfo(lockId)
                 }
                 if (info != null) applyLockInfo(info)

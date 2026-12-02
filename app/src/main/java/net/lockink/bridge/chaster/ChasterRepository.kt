@@ -134,5 +134,17 @@ class ChasterRepository(private val api: ChasterApi) {
         }
     }
 
-    companion object { private const val TAG = "ChasterRepo" }
+    companion object {
+        private const val TAG = "ChasterRepo"
+
+        /** State to show when the user has no active lock at all — treated as unlocked. */
+        fun noLockInfo(): LockInfo = LockInfo(
+            username = null,
+            lockName = "No active lock",
+            status = "unlocked",
+            remaining = "Unlocked",
+            keyholder = "—",
+            state = LockState.UNLOCKED,
+        )
+    }
 }
