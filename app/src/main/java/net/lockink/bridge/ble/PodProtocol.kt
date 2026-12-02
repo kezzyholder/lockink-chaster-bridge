@@ -10,7 +10,7 @@ import java.util.UUID
  * oldest "legacy" profile with PLAINTEXT frames — no AES, no session token, no
  * pairing/PIN. See /protocol/lockink-ble-protocol.md for the full write-up.
  *
- * Frame format (legacy / setActionData):   0xAA <method> [args...]
+ * Frame format (legacy / setActionData):   0xAA method args...
  *   - Unlock / open :  AA 01 01 <voltage>      (method 1 = LOCK_OLD, state 1 = unlock)
  *   - Battery read  :  AA 03                    -> notify replies AA 03 <level 0..100>
  *   - Lock          :  (none — closing the pod is mechanical)
@@ -33,11 +33,11 @@ object PodProtocol {
     /** Standard Client Characteristic Config Descriptor, to enable notifications. */
     val CCCD_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
-    private const val HEADER = 0xAA.toByte()
-    private const val METHOD_LOCK_OLD = 0x01.toByte()        // lock/unlock command id
-    private const val METHOD_CHECK_BATTERY_OLD = 0x03.toByte()
+    private val HEADER: Byte = 0xAA.toByte()
+    private val METHOD_LOCK_OLD: Byte = 0x01            // lock/unlock command id
+    private val METHOD_CHECK_BATTERY_OLD: Byte = 0x03
 
-    private const val STATE_UNLOCK = 0x01.toByte()           // state byte: 1 = release latch
+    private val STATE_UNLOCK: Byte = 0x01              // state byte: 1 = release latch
 
     /**
      * Build the unlock/open command.
