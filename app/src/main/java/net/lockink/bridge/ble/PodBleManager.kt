@@ -136,6 +136,10 @@ class PodBleManager(private val context: Context) {
     @SuppressLint("MissingPermission")
     fun open(voltage: Int = 0): Boolean = writeCommand(PodProtocol.openCommand(voltage))
 
+    /** Lightweight keep-alive write (battery request) to hold the link active. */
+    @SuppressLint("MissingPermission")
+    fun ping(): Boolean = writeCommand(PodProtocol.batteryCommand())
+
     /** Request battery level; suspends until the pod replies (or times out → null). */
     @SuppressLint("MissingPermission")
     suspend fun readBattery(timeoutMs: Long = 6_000): Int? {

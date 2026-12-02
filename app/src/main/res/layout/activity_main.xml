@@ -89,6 +89,19 @@
                 android:text="@string/btn_logout" />
         </LinearLayout>
 
+        <!-- Large lock-state indicator: green unlocked / red locked / yellow hygiene -->
+        <TextView
+            android:id="@+id/lockStateBig"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/state_unknown"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:textColor="#9E9E9E"
+            android:paddingTop="8dp"
+            android:paddingBottom="12dp" />
+
         <!-- Chaster account / lock info -->
         <LinearLayout
             android:id="@+id/infoCard"
