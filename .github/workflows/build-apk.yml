@@ -1,7 +1,9 @@
 name: Build APK
 
-# Builds an installable debug APK on every push and on manual request,
-# then uploads it as a downloadable artifact — no local tools needed.
+# Builds a signed, installable RELEASE APK on every push to main and on manual
+# request, then publishes it as a versioned public GitHub Release. The release
+# tag follows the versionName in app/build.gradle.kts, so bumping the version
+# cuts a new release automatically — no local tools or tag pushes needed.
 on:
   push:
     branches: [ main ]
@@ -26,33 +28,55 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # Skip installing the obsolete legacy "tools" package (which no longer
-          # exists and makes the default setup fail). The runner's preinstalled
-          # SDK plus Gradle auto-provisioning is enough to build.
+          # Skip the obsolete legacy "tools" package; the runner's SDK + Gradle
+          # auto-provisioning is enough to build.
           packages: ''
+
+      - name: Read app version
+        id: ver
+        run: |
+          VER=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "App version: $VER"
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Build debug APK
+      - name: Build release APK
         env:
           CHASTER_CLIENT_ID: ${{ secrets.CHASTER_CLIENT_ID }}
           CHASTER_CLIENT_SECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Name the APK with its version
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk \
+             "dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk"
 
       - name: Upload APK (Actions artifact)
         uses: actions/upload-artifact@v4
         with:
-          name: lockink-bridge-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: lockink-bridge-apk
+          path: dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk
           if-no-files-found: error
 
-      # Also publish the APK to a rolling "latest" release so it has a simple,
-      # one-tap download link (no need to dig through the Actions tab).
-      - name: Publish APK to the "latest" release
+      - name: Publish public release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest
-          name: Latest build
-          body: Auto-built debug APK. Download app-debug.apk below and install it on your phone.
-          files: app/build/outputs/apk/debug/app-debug.apk
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Lockink Bridge v${{ steps.ver.outputs.version }}
+          files: dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk
+          body: |
+            **Lockink Bridge v${{ steps.ver.outputs.version }}** — opens your Lockink keypod when Chaster unlocks it or starts a hygiene opening.
+
+            ## Install
+            1. On your Android phone, download the `.apk` below.
+            2. Open it; if prompted, allow installing from this source.
+            3. Open the app, tap **Login with Chaster**, and sign in.
+
+            ## Pairing the pod
+            - Hold the button on the keypod until it flashes, then tap the connect dot in the app.
+            - After you've locked back up, hold the keypod button until it powers off to save battery.
+
+            Works with both keypod generations. The big indicator shows green (unlocked / no active lock), yellow (hygiene opening) or red (locked). Keep a backup key — this app only opens the pod; closing it is mechanical.
