@@ -229,10 +229,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val state = ChasterOAuth.randomState()
-        val verifier = ChasterOAuth.randomCodeVerifier()
         settings.oauthState = state
-        settings.codeVerifier = verifier
-        val url = ChasterOAuth.buildAuthUrl(state, ChasterOAuth.codeChallenge(verifier))
+        val url = ChasterOAuth.buildAuthUrl(state)
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())))
         } catch (e: Exception) {

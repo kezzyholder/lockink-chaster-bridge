@@ -43,11 +43,6 @@ class Settings(context: Context) {
         get() = prefs.getString(KEY_STATE, "") ?: ""
         set(v) = prefs.edit().putString(KEY_STATE, v).apply()
 
-    /** Transient PKCE code verifier, created at login and used at token exchange. */
-    var codeVerifier: String
-        get() = prefs.getString(KEY_VERIFIER, "") ?: ""
-        set(v) = prefs.edit().putString(KEY_VERIFIER, v).apply()
-
     /** Optional manual developer token (advanced fallback / testing). */
     var chasterToken: String
         get() = prefs.getString(KEY_TOKEN, "") ?: ""
@@ -58,7 +53,7 @@ class Settings(context: Context) {
     fun clearSession() {
         prefs.edit()
             .remove(KEY_ACCESS).remove(KEY_REFRESH).remove(KEY_EXPIRES)
-            .remove(KEY_STATE).remove(KEY_VERIFIER).remove(KEY_TOKEN)
+            .remove(KEY_STATE).remove(KEY_TOKEN)
             .apply()
     }
 
@@ -94,7 +89,6 @@ class Settings(context: Context) {
         private const val KEY_REFRESH = "refresh_token"
         private const val KEY_EXPIRES = "access_expires_at"
         private const val KEY_STATE = "oauth_state"
-        private const val KEY_VERIFIER = "pkce_verifier"
         private const val KEY_TOKEN = "chaster_token"
         private const val KEY_LOCK_ID = "lock_id"
         private const val KEY_POD_MAC = "pod_mac"
