@@ -131,17 +131,26 @@ function redirectUri(){ return location.origin + location.pathname; }
 const LEGACY_SVC="00008ac0-0000-1000-8000-00805f9b34fb", LEGACY_WRITE="00008ac1-0000-1000-8000-00805f9b34fb", LEGACY_NOTIFY="00008ac2-0000-1000-8000-00805f9b34fb";
 const NEW_SVC="8653000a-43e6-47b7-9cb0-5fc21d4ae340", NEW_NOTIFY="8653000b-43e6-47b7-9cb0-5fc21d4ae340", NEW_WRITE="8653000c-43e6-47b7-9cb0-5fc21d4ae340";
 function openFrames(v){ return [ new Uint8Array([0xAA,0x01,0x01, v&0xFF]), new Uint8Array([0xAA,0x09,0x02,0,0,0,0,0,0,0xFF]) ]; }
-// Battery requests for both pod generations. Old reply: AA 03 <level>.
-// Mid/new reply: AA .. 05 <level> .. — send both; a pod answers the one it knows.
-function batteryFrames(){ return [ new Uint8Array([0xAA,0x03]), new Uint8Array([0xAA,0x09,0x05,0,0,0,0,0,0,0xFF]) ]; }
-function parseBattery(dv){
+// Battery request for the connected generation ONLY. Mixing both generations'
+// frames makes a single pod's replies collide and the reading flicker, so we
+// pick the frame + reply parser that matches the GATT profile we connected to.
+//   legacy pods: request AA 03         -> reply AA 03 <level>
+//   mid/new pods: request AA 09 05 .. FF -> reply AA .. 05 <level> ..
+function batteryFrameFor(gen){
+  return gen==="new" ? new Uint8Array([0xAA,0x09,0x05,0,0,0,0,0,0,0xFF]) : new Uint8Array([0xAA,0x03]);
+}
+function parseBattery(dv, gen){
   const n=dv.byteLength;
-  if(n>=3 && dv.getUint8(1)===0x03){ return Math.max(0,Math.min(100, dv.getUint8(2))); }      // old: AA 03 <level>
-  if(n>=4 && dv.getUint8(2)===0x05){ return Math.max(0,Math.min(100, dv.getUint8(3))); }      // mid/new: AA .. 05 <level>
+  if(gen==="new"){
+    if(n>=4 && dv.getUint8(0)===0xAA && dv.getUint8(2)===0x05){ return Math.max(0,Math.min(100, dv.getUint8(3))); }
+    return null;
+  }
+  // legacy: accept only a well-formed AA 03 <level> reply
+  if(n>=3 && dv.getUint8(0)===0xAA && dv.getUint8(1)===0x03){ return Math.max(0,Math.min(100, dv.getUint8(2))); }
   return null;
 }
 
-const S = { device:null, server:null, writeChar:null, notifyChar:null, keepAlive:null, lockState:null, account:null, battery:null };
+const S = { device:null, server:null, writeChar:null, notifyChar:null, keepAlive:null, lockState:null, account:null, battery:null, gen:null };
 const el = (id)=>document.getElementById(id);
 const settings = {
   get token(){return localStorage.getItem("lb_token")||""}, set token(v){localStorage.setItem("lb_token",v)},
@@ -254,10 +263,10 @@ async function connect(){
     S.device = await navigator.bluetooth.requestDevice({ filters:[{namePrefix:"AA-A10"},{namePrefix:"AA_A10"}], optionalServices:[LEGACY_SVC, NEW_SVC] });
     S.device.addEventListener("gattserverdisconnected", onDisconnected);
     S.server = await S.device.gatt.connect();
-    let svc=null;
-    try{ svc=await S.server.getPrimaryService(LEGACY_SVC); S.writeChar=await svc.getCharacteristic(LEGACY_WRITE); S.notifyChar=await svc.getCharacteristic(LEGACY_NOTIFY); }
+    let svc=null; S.gen="legacy";
+    try{ svc=await S.server.getPrimaryService(LEGACY_SVC); S.writeChar=await svc.getCharacteristic(LEGACY_WRITE); S.notifyChar=await svc.getCharacteristic(LEGACY_NOTIFY); S.gen="legacy"; }
     catch(e){ svc=null; }
-    if(!svc){ svc=await S.server.getPrimaryService(NEW_SVC); S.writeChar=await svc.getCharacteristic(NEW_WRITE); S.notifyChar=await svc.getCharacteristic(NEW_NOTIFY); }
+    if(!svc){ svc=await S.server.getPrimaryService(NEW_SVC); S.writeChar=await svc.getCharacteristic(NEW_WRITE); S.notifyChar=await svc.getCharacteristic(NEW_NOTIFY); S.gen="new"; }
     try{ S.notifyChar.addEventListener("characteristicvaluechanged", onNotify); await S.notifyChar.startNotifications(); }catch(e){}
     setConnected(true); startKeepAlive(); setStatus("Pod connected.");
   }catch(e){
@@ -267,7 +276,7 @@ async function connect(){
 }
 function onDisconnected(){ setConnected(false); stopKeepAlive(); setStatus("Pod disconnected."); }
 function onNotify(e){
-  const b=parseBattery(e.target.value);
+  const b=parseBattery(e.target.value, S.gen);
   if(b!==null){ S.battery=b; renderBattery(); }
 }
 function renderBattery(){
@@ -295,7 +304,7 @@ async function writeFrame(frame){
   }catch(e){ try{ if(c.writeValueWithResponse){ await c.writeValueWithResponse(frame); return true; } }catch(_){} return false; }
 }
 async function openPod(){ let any=false; for(const f of openFrames(settings.voltage)){ if(await writeFrame(f)) any=true; } return any; }
-function startKeepAlive(){ stopKeepAlive(); S.keepAlive=setInterval(()=>{ if(S.server && S.server.connected){ for(const f of batteryFrames()) writeFrame(f); } },1000); }
+function startKeepAlive(){ stopKeepAlive(); S.keepAlive=setInterval(()=>{ if(S.server && S.server.connected) writeFrame(batteryFrameFor(S.gen)); },1000); }
 function stopKeepAlive(){ if(S.keepAlive){ clearInterval(S.keepAlive); S.keepAlive=null; } }
 
 // ---- Unlock (gated by Chaster state when known) ----
