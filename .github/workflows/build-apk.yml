@@ -49,12 +49,17 @@ jobs:
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Collect release files
+        env:
+          CID: ${{ secrets.CHASTER_CLIENT_ID }}
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk \
              "dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk"
-          cp web/index.html \
-             "dist/lockink-bridge-v${{ steps.ver.outputs.version }}.html"
+          OUT="dist/lockink-bridge-v${{ steps.ver.outputs.version }}.html" python3 - <<'PY'
+          import os
+          s = open("web/index.html").read().replace("__CHASTER_CLIENT_ID__", os.environ.get("CID",""))
+          open(os.environ["OUT"], "w").write(s)
+          PY
 
       - name: Upload APK (Actions artifact)
         uses: actions/upload-artifact@v4

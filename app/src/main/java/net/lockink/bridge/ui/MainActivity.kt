@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
 
     private var infoJob: Job? = null
     private var currentState: ChasterRepository.LockState? = null
+    private var accountName: String? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -55,6 +56,7 @@ class MainActivity : AppCompatActivity() {
         binding.loginButton.setOnClickListener { startLogin() }
         binding.logoutButton.setOnClickListener {
             settings.clearSession()
+            accountName = null
             updateLoginState()
             toast("Logged out")
         }
@@ -133,6 +135,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateLoginState() // reflect a session created by AuthActivity
+        refreshAccountName()
         PodConnection.addListener(connectionListener)
         updateConnectIndicator(PodConnection.isConnected)
         startInfoRefresh()
@@ -186,6 +189,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyLockInfo(info: ChasterRepository.LockInfo) {
+        // Fallback for the signed-in line if /auth/profile didn't return a name.
+        if (accountName == null && info.username != null) {
+            accountName = info.username
+            updateLoginState()
+        }
         binding.infoAccount.text = "Account: ${info.username ?: "—"}"
         binding.infoLock.text = "Lock: ${info.lockName ?: "—"}"
         binding.infoTime.text = "Time remaining: ${info.remaining}"
@@ -231,12 +239,25 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateLoginState() {
         val signedIn = settings.isLoggedIn
-        binding.loginStatus.setText(
-            if (signedIn) net.lockink.bridge.R.string.login_signed_in
-            else net.lockink.bridge.R.string.login_signed_out
-        )
-        binding.loginButton.isEnabled = !signedIn
-        binding.logoutButton.isEnabled = signedIn
+        val v = android.view.View
+        binding.loginButton.visibility = if (signedIn) v.GONE else v.VISIBLE
+        binding.logoutButton.visibility = if (signedIn) v.VISIBLE else v.GONE
+        binding.loginStatus.text = when {
+            !signedIn -> getString(R.string.login_signed_out)
+            accountName != null -> getString(R.string.login_signed_in_as, accountName)
+            else -> getString(R.string.login_signed_in)
+        }
+    }
+
+    /** Fetch the signed-in account's username and show it in the status line. */
+    private fun refreshAccountName() {
+        if (!settings.isLoggedIn) { accountName = null; return }
+        lifecycleScope.launch {
+            val name = withContext(Dispatchers.IO) {
+                ChasterRepository(ChasterApi.create(settings)).fetchAccountName()
+            }
+            if (name != null) { accountName = name; updateLoginState() }
+        }
     }
 
     // -------------------------------------------------------------------- state

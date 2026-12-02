@@ -46,6 +46,13 @@ data class ChasterUser(
     val username: String? = null,
 )
 
+/** GET /auth/profile — the currently signed-in account. */
+@JsonClass(generateAdapter = true)
+data class ChasterProfile(
+    @Json(name = "_id") val id: String? = null,
+    val username: String? = null,
+)
+
 @JsonClass(generateAdapter = true)
 data class LockExtension(
     val slug: String? = null,            // e.g. "temporary-opening"

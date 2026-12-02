@@ -33,6 +33,10 @@ interface ChasterApi {
     @GET("locks/{lockId}")
     suspend fun getLock(@Path("lockId") lockId: String): Lock
 
+    /** The signed-in account (for showing the username). */
+    @GET("auth/profile")
+    suspend fun getProfile(): ChasterProfile
+
     @POST("locks/{lockId}/history")
     suspend fun getHistory(
         @Path("lockId") lockId: String,

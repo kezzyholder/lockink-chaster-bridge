@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lockink Bridge</string>
+    <string name="app_title">LOCKINK</string>
+    <string name="app_tagline">CHASTER BRIDGE</string>
     <string name="subtitle">Opens your Lockink pod when Chaster unlocks it or a hygiene opening starts.</string>
 
     <string name="state_unknown">—</string>
@@ -17,10 +19,11 @@
     <string name="info_time_default">Time remaining: —</string>
     <string name="info_keyholder_default">Keyholder: —</string>
 
-    <string name="btn_login">Login with Chaster</string>
-    <string name="btn_logout">Log out</string>
+    <string name="btn_login">Chaster Login</string>
+    <string name="btn_logout">Chaster Logout</string>
     <string name="login_signed_out">Not signed in</string>
     <string name="login_signed_in">Signed in to Chaster ✓</string>
+    <string name="login_signed_in_as">Signed in as %1$s ✓</string>
     <string name="login_not_configured">App is missing its Chaster OAuth credentials</string>
 
     <string name="hint_token">Developer token (advanced / optional)</string>
