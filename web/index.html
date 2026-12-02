@@ -41,6 +41,9 @@
   .note{font-size:12px;color:var(--muted);margin:10px 0}
   .status{margin-top:12px;padding:12px;background:#15151a;border:1px solid var(--line);
           border-radius:8px;font-size:14px;display:none}
+  .countdown{text-align:center;font-size:22px;font-weight:800;color:var(--amber);
+          margin-top:12px;display:none}
+  .slideval{font-weight:600;color:var(--fg)}
   .banner{background:#3a2e12;border:1px solid #6b5418;color:#f2d692;border-radius:8px;
           padding:10px 12px;font-size:13px;margin:12px 0;display:none}
   .unsupported{background:#3a1414;border:1px solid #6b1818;color:#f2b0b0;border-radius:8px;
@@ -52,8 +55,8 @@
 <div class="wrap">
 
   <!-- Header -->
-  <h1 class="title">LOCKINK</h1>
-  <div class="tagline">CHASTER BRIDGE</div>
+  <h1 class="title">CHASTER</h1>
+  <div class="tagline">LOCKINK BRIDGE</div>
   <p class="sub">Opens your Lockink keypod when Chaster unlocks it or a hygiene opening starts.</p>
 
   <!-- Pod connect indicator -->
@@ -65,7 +68,8 @@
 
   <div class="unsupported" id="unsupported">
     This browser doesn't support Web Bluetooth. Use <b>Chrome or Edge</b> on Android, Windows, macOS, Linux or ChromeOS.
-    (iPhone/iPad can't do Web Bluetooth in any browser.) The page must also be opened over <b>https</b> — a file saved to disk won't work.
+    <b>On iPhone/iPad:</b> Safari and Chrome can't do Bluetooth, so open this page in the free <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener"><b>Bluefy</b></a> browser instead.
+    The page must also be opened over <b>https</b> — a file saved to disk won't work.
   </div>
 
   <!-- Chaster login -->
@@ -88,6 +92,7 @@
 
   <button class="btn-wide" id="settingsBtn">Settings</button>
 
+  <div class="countdown" id="countdown"></div>
   <button class="btn-primary" id="unlockBtn" disabled>Unlock pod</button>
   <div class="status" id="status"></div>
   <div class="note">After you've locked back up, hold the keypod button until it powers off to save battery.</div>
@@ -100,6 +105,8 @@
     <input id="lockId" type="text" autocomplete="off" />
     <label for="voltage">Unlock voltage (0)</label>
     <input id="voltage" type="number" value="0" />
+    <label for="autoLock">Auto-lock countdown: <span class="slideval" id="autoLockVal">10</span>s</label>
+    <input id="autoLock" type="range" min="10" max="60" step="5" value="10" />
     <button class="btn-wide" id="saveBtn" style="margin-top:12px">Save</button>
   </details>
 
@@ -134,7 +141,21 @@ const settings = {
   get token(){return localStorage.getItem("lb_token")||""}, set token(v){localStorage.setItem("lb_token",v)},
   get lockId(){return localStorage.getItem("lb_lockId")||""}, set lockId(v){localStorage.setItem("lb_lockId",v)},
   get voltage(){return parseInt(localStorage.getItem("lb_voltage")||"0",10)||0}, set voltage(v){localStorage.setItem("lb_voltage",String(v))},
+  get autoLock(){const n=parseInt(localStorage.getItem("lb_autoLock")||"10",10)||10; return Math.min(60,Math.max(10,n));}, set autoLock(v){localStorage.setItem("lb_autoLock",String(Math.min(60,Math.max(10,v))));},
 };
+let countdownTimer=null;
+function startCountdown(){
+  if(countdownTimer) clearInterval(countdownTimer);
+  let remaining=settings.autoLock;
+  const c=el("countdown");
+  c.style.display="block";
+  c.textContent="Auto-locks in "+remaining+"s";
+  countdownTimer=setInterval(()=>{
+    remaining--;
+    if(remaining<=0){ clearInterval(countdownTimer); countdownTimer=null; c.style.display="none"; c.textContent=""; return; }
+    c.textContent="Auto-locks in "+remaining+"s";
+  },1000);
+}
 function setStatus(t){ const s=el("status"); s.textContent=t; s.style.display="block"; }
 
 // ---- OAuth (Authorization Code + PKCE) ----
@@ -262,7 +283,7 @@ async function unlock(){
   el("unlockBtn").disabled=true; setStatus("Opening pod…");
   if(isSignedIn()){ try{ await refreshChaster(); }catch(e){} }
   if(S.lockState==="LOCKED"){ setStatus("Lock is locked — not opening."); refreshUnlockEnabled(); return; }
-  const ok=await openPod(); setStatus(ok?"Opened.":"Open command rejected."); refreshUnlockEnabled();
+  const ok=await openPod(); setStatus(ok?"Opened.":"Open command rejected."); if(ok) startCountdown(); refreshUnlockEnabled();
 }
 function refreshUnlockEnabled(){
   const connected=!!(S.server && S.server.connected);
@@ -338,14 +359,17 @@ el("unlockBtn").addEventListener("click", unlock);
 el("loginBtn").addEventListener("click", login);
 el("logoutBtn").addEventListener("click", logout);
 el("settingsBtn").addEventListener("click", ()=>{ const d=el("settings"); d.open=!d.open; });
+el("autoLock").addEventListener("input", ()=>{ el("autoLockVal").textContent=el("autoLock").value; });
 el("saveBtn").addEventListener("click", ()=>{
   settings.token=el("token").value.trim(); settings.lockId=el("lockId").value.trim(); settings.voltage=parseInt(el("voltage").value,10)||0;
+  settings.autoLock=parseInt(el("autoLock").value,10)||10;
   el("settings").open=false; setStatus("Saved."); updateLoginUi(); refreshChaster();
 });
 
 async function init(){
   if(!bleSupported()) el("unsupported").style.display="block";
   el("token").value=settings.token; el("lockId").value=settings.lockId; el("voltage").value=settings.voltage;
+  el("autoLock").value=settings.autoLock; el("autoLockVal").textContent=settings.autoLock;
   await handleRedirect();
   updateLoginUi();
   refreshChaster();

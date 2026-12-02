@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lockink Bridge</string>
-    <string name="app_title">LOCKINK</string>
-    <string name="app_tagline">CHASTER BRIDGE</string>
+    <string name="app_title">CHASTER</string>
+    <string name="app_tagline">LOCKINK BRIDGE</string>
     <string name="subtitle">Opens your Lockink pod when Chaster unlocks it or a hygiene opening starts.</string>
 
     <string name="state_unknown">—</string>
@@ -37,6 +37,8 @@
     <string name="btn_save">Save</string>
     <string name="settings_note">Advanced: leave the developer token blank if you signed in with Chaster. Leave Lock ID blank to auto-detect. Voltage 0 is a normal unlock.</string>
     <string name="btn_unlock">Unlock pod</string>
+    <string name="hint_autolock">Auto-lock countdown: %1$ds</string>
+    <string name="countdown_label">Auto-locks in %1$ds</string>
     <string name="unlock_blocked_locked">Lock is still locked — the pod can only be opened during an unlock or hygiene opening.</string>
     <string name="unlock_need_login">Sign in with Chaster first.</string>
 
