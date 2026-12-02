@@ -1,0 +1,96 @@
+package net.lockink.bridge.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import net.lockink.bridge.config.Settings
+import net.lockink.bridge.databinding.ActivityMainBinding
+import net.lockink.bridge.sync.BridgeService
+import net.lockink.bridge.sync.SyncEngine
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var settings: Settings
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { /* result handled lazily when an action needs them */ }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        settings = Settings(this)
+
+        requestRuntimePermissions()
+        loadIntoUi()
+
+        binding.saveButton.setOnClickListener { saveFromUi(); toast("Saved") }
+
+        binding.startButton.setOnClickListener {
+            saveFromUi()
+            if (!settings.isConfigured) { toast("Enter your Chaster token first"); return@setOnClickListener }
+            BridgeService.start(this)
+            setStatus("Bridge running — syncing every ${settings.pollIntervalSec}s")
+        }
+
+        binding.stopButton.setOnClickListener {
+            BridgeService.stop(this)
+            setStatus("Bridge stopped")
+        }
+
+        binding.testOpenButton.setOnClickListener {
+            saveFromUi()
+            setStatus("Opening pod…")
+            lifecycleScope.launch {
+                val result = withContext(Dispatchers.Default) {
+                    SyncEngine(applicationContext, settings).manualOpen()
+                }
+                setStatus(result)
+            }
+        }
+    }
+
+    private fun loadIntoUi() {
+        binding.tokenInput.setText(settings.chasterToken)
+        binding.lockIdInput.setText(settings.lockId)
+        binding.voltageInput.setText(settings.unlockVoltage.toString())
+        binding.pollInput.setText(settings.pollIntervalSec.toString())
+    }
+
+    private fun saveFromUi() {
+        settings.chasterToken = binding.tokenInput.text?.toString()?.trim().orEmpty()
+        settings.lockId = binding.lockIdInput.text?.toString()?.trim().orEmpty()
+        settings.unlockVoltage = binding.voltageInput.text?.toString()?.toIntOrNull() ?: 0
+        settings.pollIntervalSec = binding.pollInput.text?.toString()?.toIntOrNull() ?: 30
+    }
+
+    private fun setStatus(text: String) { binding.statusText.text = text }
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    private fun requestRuntimePermissions() {
+        val needed = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add(Manifest.permission.BLUETOOTH_SCAN)
+                add(Manifest.permission.BLUETOOTH_CONNECT)
+            } else {
+                add(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (needed.isNotEmpty()) permissionLauncher.launch(needed.toTypedArray())
+    }
+}
