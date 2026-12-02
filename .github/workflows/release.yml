@@ -1,0 +1,63 @@
+name: Release
+
+# Cut a public, versioned release: push a tag like v1.0.0 and this builds a
+# signed, installable release APK and publishes it as a GitHub Release.
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build release APK
+        env:
+          CHASTER_CLIENT_ID: ${{ secrets.CHASTER_CLIENT_ID }}
+          CHASTER_CLIENT_SECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK with version
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk \
+             "dist/lockink-bridge-${GITHUB_REF_NAME}.apk"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/lockink-bridge-*.apk
+          name: Lockink Bridge ${{ github.ref_name }}
+          body: |
+            **Lockink Bridge ${{ github.ref_name }}** — opens your Lockink keypod when Chaster unlocks it or starts a hygiene opening.
+
+            ## Install
+            1. On your Android phone, download the `.apk` below.
+            2. Open it; if prompted, allow installing from this source.
+            3. Open the app, tap **Login with Chaster**, and sign in.
+
+            ## Pairing the pod
+            - Hold the button on the keypod until it flashes, then tap the connect dot in the app.
+            - After you've locked back up, hold the keypod button until it powers off to save battery.
+
+            Works with both keypod generations. Keep a backup key — this app only opens the pod; closing it is mechanical.
