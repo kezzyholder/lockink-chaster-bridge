@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
             toast(getString(R.string.unlock_blocked_locked)); return
         }
 
-        setStatus("Opening pod (holding ${settings.holdOpenSec}s)…")
+        setStatus("Opening pod…")
         binding.unlockButton.isEnabled = false
         lifecycleScope.launch {
             // Re-check the live state so we don't open a lock that just re-locked.
@@ -221,7 +221,6 @@ class MainActivity : AppCompatActivity() {
         binding.tokenInput.setText(settings.chasterToken)
         binding.lockIdInput.setText(settings.lockId)
         binding.voltageInput.setText(settings.unlockVoltage.toString())
-        binding.holdInput.setText(settings.holdOpenSec.toString())
         updateLoginState()
     }
 
@@ -229,7 +228,6 @@ class MainActivity : AppCompatActivity() {
         settings.chasterToken = binding.tokenInput.text?.toString()?.trim().orEmpty()
         settings.lockId = binding.lockIdInput.text?.toString()?.trim().orEmpty()
         settings.unlockVoltage = binding.voltageInput.text?.toString()?.toIntOrNull() ?: 0
-        settings.holdOpenSec = binding.holdInput.text?.toString()?.toIntOrNull() ?: 10
     }
 
     private fun setStatus(text: String) { binding.statusText.text = text }

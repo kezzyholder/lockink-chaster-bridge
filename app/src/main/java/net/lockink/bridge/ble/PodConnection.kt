@@ -26,7 +26,6 @@ object PodConnection {
 
     private const val TAG = "PodConnection"
     private const val KEEPALIVE_MS = 1_000L
-    private const val RESEND_MS = 700L
 
     private var manager: PodBleManager? = null
     private val lock = Mutex()
@@ -69,9 +68,11 @@ object PodConnection {
     }
 
     /**
-     * Ensure connected, then hold the pod open for [Settings.holdOpenSec] seconds
-     * by resending the open command. Stays connected afterwards.
-     * Returns (status, battery%).
+     * Ensure connected, then send the open command ONCE. A single release pulse
+     * per tap — no resend loop — so the pod can't re-open after you've physically
+     * locked it back up (that was the double-unlock). The Unlock button stays
+     * enabled while the Chaster lock is unlocked/hygiene, so the user can simply
+     * tap again if they want another release. Returns (status, battery%).
      */
     suspend fun open(context: Context, settings: Settings): Pair<String, Int?> = lock.withLock {
         val m = mgr(context)
@@ -79,15 +80,9 @@ object PodConnection {
         if (!m.isConnected) return status to null
 
         val battery = m.readBattery()
-        var any = false
-        val holdMs = settings.holdOpenSec.coerceAtLeast(1) * 1000L
-        val until = System.currentTimeMillis() + holdMs
-        while (System.currentTimeMillis() < until) {
-            if (m.open(settings.unlockVoltage)) any = true
-            delay(RESEND_MS)
-        }
-        Log.i(TAG, "open held ${settings.holdOpenSec}s, anyWrite=$any battery=$battery")
-        (if (any) "Opened (held ${settings.holdOpenSec}s)" else "Open command rejected") to battery
+        val ok = m.open(settings.unlockVoltage)
+        Log.i(TAG, "open sent (single pulse), ok=$ok battery=$battery")
+        (if (ok) "Opened" else "Open command rejected") to battery
     }
 
     /** Disconnect after a short grace period (used by the bridge after relock). */
