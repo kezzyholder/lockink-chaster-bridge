@@ -24,10 +24,13 @@ developer token under Settings as a fallback.
 Works with both keypod generations. The big indicator shows **green** (unlocked /
 no active lock), **yellow** (hygiene opening) or **red** (locked).
 
-> **Safety:** this pod has **no electronic lock command** — you close it by
-> hand; the electronics only *release* it. The app only ever *opens* the pod.
-> Always keep a physical backup key. This is hobbyist software with no warranty;
-> don't rely on it as your only way out of a physical restraint.
+> **Safety:** this pod has **no electronic lock command**. It simply opens, then
+> **automatically re-locks after ~8 seconds no matter what** — that's the pod's
+> own hardware, not something the app controls. This re-lock does **not** affect
+> your Chaster unlock or hygiene-opening state: while your Chaster lock is
+> unlocked or in a hygiene opening, you can open the pod **as many times as you
+> need**. Always keep a physical backup key. This is hobbyist software with no
+> warranty; don't rely on it as your only way out of a physical restraint.
 
 ## How it works
 
