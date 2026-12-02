@@ -136,25 +136,31 @@ const LEGACY_SVC="00008ac0-0000-1000-8000-00805f9b34fb", LEGACY_WRITE="00008ac1-
 const NEW_SVC="8653000a-43e6-47b7-9cb0-5fc21d4ae340", NEW_NOTIFY="8653000b-43e6-47b7-9cb0-5fc21d4ae340", NEW_WRITE="8653000c-43e6-47b7-9cb0-5fc21d4ae340";
 function openFrames(v){ return [ new Uint8Array([0xAA,0x01,0x01, v&0xFF]), new Uint8Array([0xAA,0x09,0x02,0,0,0,0,0,0,0xFF]) ]; }
 // Battery request for the connected generation ONLY. Mixing both generations'
-// frames makes a single pod's replies collide and the reading flicker, so we
-// pick the frame + reply parser that matches the GATT profile we connected to.
-//   legacy pods: request AA 03         -> reply AA 03 <level>
-//   mid/new pods: request AA 09 05 .. FF -> reply AA .. 05 <level> ..
+// frames makes a single pod's replies collide, so we pick the frame + reply
+// parser that matches the GATT profile we connected to. The pod answers our
+// request (AA ..) with a reply marked BB .., so we key off the method byte, not
+// the header (which is AA on requests, BB on replies).
+//   legacy pods: request AA 03           -> reply BB 03 <level>
+//   mid/new pods: request AA 09 05 .. FF -> reply BB .. 05 <level> ..
 function batteryFrameFor(gen){
   return gen==="new" ? new Uint8Array([0xAA,0x09,0x05,0,0,0,0,0,0,0xFF]) : new Uint8Array([0xAA,0x03]);
 }
 function parseBattery(dv, gen){
   const n=dv.byteLength;
   if(gen==="new"){
-    if(n>=4 && dv.getUint8(0)===0xAA && dv.getUint8(2)===0x05){ return Math.max(0,Math.min(100, dv.getUint8(3))); }
+    if(n>=4 && dv.getUint8(2)===0x05){ return Math.max(0,Math.min(100, dv.getUint8(3))); }
     return null;
   }
-  // legacy: accept only a well-formed AA 03 <level> reply
-  if(n>=3 && dv.getUint8(0)===0xAA && dv.getUint8(1)===0x03){ return Math.max(0,Math.min(100, dv.getUint8(2))); }
+  // legacy reply: BB 03 <level> (ignore the header byte; the method byte 0x03 keys it)
+  if(n>=3 && dv.getUint8(1)===0x03){ return Math.max(0,Math.min(100, dv.getUint8(2))); }
   return null;
 }
 
-const S = { device:null, server:null, writeChar:null, notifyChar:null, keepAlive:null, lockState:null, account:null, battery:null, gen:null };
+const S = { device:null, server:null, writeChar:null, notifyChar:null, keepAlive:null, lockState:null, account:null, battery:null, gen:null, batSamples:[] };
+// The pod reports battery as a gauge animation that sweeps 0 -> true level and
+// repeats, so the real charge is the PEAK of the sweep. Take the max over a
+// rolling window so the reading settles on that peak and holds steady.
+const BAT_WINDOW_MS = 6000;
 const el = (id)=>document.getElementById(id);
 const settings = {
   get token(){return localStorage.getItem("lb_token")||""}, set token(v){localStorage.setItem("lb_token",v)},
@@ -288,7 +294,14 @@ function onNotify(e){
     if(dbg.lines[dbg.lines.length-1]!==line){ dbg.lines.push(line); if(dbg.lines.length>40) dbg.lines.shift(); el("debugLog").textContent=dbg.lines.join("\n"); el("debugLog").scrollTop=el("debugLog").scrollHeight; }
   }
   const b=parseBattery(dv, S.gen);
-  if(b!==null){ S.battery=b; renderBattery(); }
+  if(b!==null){
+    const now=Date.now();
+    S.batSamples.push({t:now, v:b});
+    const cutoff=now-BAT_WINDOW_MS;
+    while(S.batSamples.length && S.batSamples[0].t<cutoff) S.batSamples.shift();
+    S.battery = S.batSamples.reduce((m,s)=>Math.max(m,s.v), 0);
+    renderBattery();
+  }
 }
 function setDebug(on){
   dbg.on=on; localStorage.setItem("lb_debug", on?"1":"0");
@@ -307,7 +320,7 @@ function renderBattery(){
 function setConnected(on){
   el("connectDot").style.color = on ? "var(--green)" : "var(--red)";
   el("connectLabel").textContent = on ? "Pod connected" : "Pod not connected — tap to connect";
-  if(!on){ S.battery=null; }
+  if(!on){ S.battery=null; S.batSamples=[]; }
   renderBattery();
   refreshUnlockEnabled();
 }
