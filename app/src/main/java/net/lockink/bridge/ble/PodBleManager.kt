@@ -144,19 +144,47 @@ class PodBleManager(private val context: Context) {
     private fun writeCommand(bytes: ByteArray): Boolean {
         val g = gatt ?: return false
         val ch = writeChar ?: return false
-        Log.i(TAG, "write -> ${bytes.toHex()}")
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            g.writeCharacteristic(
-                ch, bytes, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-            ) == BluetoothGatt.GATT_SUCCESS
+
+        // Pick the write type the characteristic actually supports. These cheap
+        // BLE modules often expose WRITE_NO_RESPONSE only, and a plain
+        // write-with-response is rejected — which showed up as "open rejected".
+        val props = ch.properties
+        val hasWrite = props and BluetoothGattCharacteristic.PROPERTY_WRITE != 0
+        val hasWriteNoResp = props and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE != 0
+        val primaryType = when {
+            hasWrite -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            hasWriteNoResp -> BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+            else -> BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        }
+        Log.i(TAG, "write -> ${bytes.toHex()} (props=$props type=$primaryType)")
+
+        if (doWrite(g, ch, bytes, primaryType)) return true
+
+        // Fallback: try the other write type once.
+        val altType = if (primaryType == BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)
+            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+        else BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+        Log.i(TAG, "write retry with type=$altType")
+        return doWrite(g, ch, bytes, altType)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun doWrite(
+        g: BluetoothGatt, ch: BluetoothGattCharacteristic, bytes: ByteArray, type: Int
+    ): Boolean = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            g.writeCharacteristic(ch, bytes, type) == BluetoothGatt.GATT_SUCCESS
         } else {
             @Suppress("DEPRECATION")
-            ch.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+            ch.writeType = type
             @Suppress("DEPRECATION")
             ch.value = bytes
             @Suppress("DEPRECATION")
             g.writeCharacteristic(ch)
         }
+    } catch (e: Exception) {
+        Log.w(TAG, "write failed: ${e.message}")
+        false
     }
 
     // --------------------------------------------------------------- callbacks
