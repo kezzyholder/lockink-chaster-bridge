@@ -1,7 +1,21 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// OAuth client credentials come from (in order): secrets.properties (gitignored),
+// then environment variables (used by CI). They are never committed to the repo.
+val secretsFile = rootProject.file("secrets.properties")
+val secrets = Properties().apply {
+    if (secretsFile.exists()) secretsFile.inputStream().use { load(it) }
+}
+fun secret(key: String, env: String): String =
+    (secrets.getProperty(key) ?: System.getenv(env) ?: "").trim()
+
+val chasterClientId = secret("CHASTER_CLIENT_ID", "CHASTER_CLIENT_ID")
+val chasterClientSecret = secret("CHASTER_CLIENT_SECRET", "CHASTER_CLIENT_SECRET")
 
 android {
     namespace = "net.lockink.bridge"
@@ -13,6 +27,10 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "0.1.0"
+
+        buildConfigField("String", "CHASTER_CLIENT_ID", "\"$chasterClientId\"")
+        buildConfigField("String", "CHASTER_CLIENT_SECRET", "\"$chasterClientSecret\"")
+        buildConfigField("String", "CHASTER_REDIRECT_URI", "\"lockinkbridge://auth\"")
     }
 
     buildTypes {
@@ -26,6 +44,7 @@ android {
     }
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

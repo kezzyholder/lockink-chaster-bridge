@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.delay
 import net.lockink.bridge.ble.PodBleManager
+import net.lockink.bridge.chaster.ChasterApi
 import net.lockink.bridge.chaster.ChasterRepository
 import net.lockink.bridge.config.Settings
 
@@ -19,7 +20,7 @@ import net.lockink.bridge.config.Settings
 class SyncEngine(
     private val context: Context,
     private val settings: Settings,
-    private val repo: ChasterRepository = ChasterRepository(),
+    private val repo: ChasterRepository = ChasterRepository(ChasterApi.create(settings)),
     private val onStatus: (Status) -> Unit = {},
 ) {
     data class Status(
@@ -48,20 +49,19 @@ class SyncEngine(
     }
 
     suspend fun pollOnce() {
-        val token = settings.chasterToken
-        if (token.isBlank()) {
-            onStatus(Status(false, null, false, null, null, "No Chaster token set"))
+        if (!settings.isLoggedIn && settings.chasterToken.isBlank()) {
+            onStatus(Status(false, null, false, null, null, "Not signed in to Chaster"))
             return
         }
 
-        val lockId = repo.resolveLockId(token, settings.lockId.ifBlank { null })
+        val lockId = repo.resolveLockId(settings.lockId.ifBlank { null })
         if (lockId == null) {
-            onStatus(Status(false, null, false, null, null, "No lock found for this token"))
+            onStatus(Status(false, null, false, null, null, "No lock found (session expired?)"))
             return
         }
         if (settings.lockId.isBlank()) settings.lockId = lockId
 
-        val intent = repo.fetchIntent(token, lockId, logRaw = firstPoll)
+        val intent = repo.fetchIntent(lockId, logRaw = firstPoll)
         firstPoll = false
         if (intent == null) {
             onStatus(Status(false, null, false, null, null, "Chaster request failed"))

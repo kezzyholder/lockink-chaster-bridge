@@ -24,9 +24,38 @@ class Settings(context: Context) {
         )
     }
 
+    // ---- OAuth session (primary sign-in) ----
+    var accessToken: String
+        get() = prefs.getString(KEY_ACCESS, "") ?: ""
+        set(v) = prefs.edit().putString(KEY_ACCESS, v.trim()).apply()
+
+    var refreshToken: String
+        get() = prefs.getString(KEY_REFRESH, "") ?: ""
+        set(v) = prefs.edit().putString(KEY_REFRESH, v.trim()).apply()
+
+    /** Absolute epoch-ms when the access token stops being valid. */
+    var accessExpiresAt: Long
+        get() = prefs.getLong(KEY_EXPIRES, 0L)
+        set(v) = prefs.edit().putLong(KEY_EXPIRES, v).apply()
+
+    /** Transient OAuth state value, checked when the redirect comes back. */
+    var oauthState: String
+        get() = prefs.getString(KEY_STATE, "") ?: ""
+        set(v) = prefs.edit().putString(KEY_STATE, v).apply()
+
+    /** Optional manual developer token (advanced fallback / testing). */
     var chasterToken: String
         get() = prefs.getString(KEY_TOKEN, "") ?: ""
         set(v) = prefs.edit().putString(KEY_TOKEN, v.trim()).apply()
+
+    val isLoggedIn: Boolean get() = accessToken.isNotBlank() || refreshToken.isNotBlank()
+
+    fun clearSession() {
+        prefs.edit()
+            .remove(KEY_ACCESS).remove(KEY_REFRESH).remove(KEY_EXPIRES)
+            .remove(KEY_STATE).remove(KEY_TOKEN)
+            .apply()
+    }
 
     /** Optional: explicit lock id. If blank, the first active lock is used. */
     var lockId: String
@@ -48,9 +77,13 @@ class Settings(context: Context) {
         get() = prefs.getInt(KEY_POLL, 30)
         set(v) = prefs.edit().putInt(KEY_POLL, v.coerceAtLeast(10)).apply()
 
-    val isConfigured: Boolean get() = chasterToken.isNotBlank()
+    val isConfigured: Boolean get() = isLoggedIn || chasterToken.isNotBlank()
 
     companion object {
+        private const val KEY_ACCESS = "access_token"
+        private const val KEY_REFRESH = "refresh_token"
+        private const val KEY_EXPIRES = "access_expires_at"
+        private const val KEY_STATE = "oauth_state"
         private const val KEY_TOKEN = "chaster_token"
         private const val KEY_LOCK_ID = "lock_id"
         private const val KEY_POD_MAC = "pod_mac"
