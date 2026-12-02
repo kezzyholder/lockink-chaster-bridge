@@ -87,11 +87,11 @@ jobs:
             2. Open it; if prompted, allow installing from this source.
             3. Open the app, tap **Login with Chaster**, and sign in.
 
-            ## Web version (any device with Chrome/Edge + Bluetooth)
+            ## Web version (any device with Bluetooth)
             Open the web app over https: **https://kezzyholder.github.io/lockink-chaster-bridge/**
-            Works on Android, Windows, macOS, Linux and ChromeOS in Chrome or Edge. (iPhone/iPad can't do Web Bluetooth.)
+            Works on Android, Windows, macOS, Linux and ChromeOS in Chrome or Edge. On **iPhone/iPad**, Safari and Chrome can't use Bluetooth — open the page in the free **Bluefy** browser instead.
             The `.html` file below is the same app — but it must be served over https, so use the link above rather than opening the downloaded file from disk.
-            In the web version, paste a Chaster **developer token** under Settings (the login button is app-only).
+            Tap **Chaster Login** to sign in (same as the app), or paste a developer token under Settings as a fallback.
 
             ## Pairing the pod
             - Hold the button on the keypod until it flashes, then tap the connect dot.

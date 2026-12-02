@@ -1,10 +1,33 @@
 # Lockink ↔ Chaster Bridge
 
-A small, standalone Android app that connects a **Chaster** chastity lock to a
-**Lockink smart key pod** over Bluetooth LE. When Chaster reports that the lock
-has ended or a **hygiene (temporary) opening** has started, the app opens the
-pod. It replaces the official Lockink app for this one job — no Lockink account,
-login, or server required.
+Opens your Lockink keypod when Chaster unlocks it or starts a hygiene opening.
+It replaces the official Lockink app for this one job — no Lockink account,
+login, or server required. Available as an **Android app** and a **web app**.
+
+## Get it & use it
+
+Grab the latest build from **[Releases](../../releases/latest)** (APK + HTML).
+
+### Android app (recommended)
+1. Download the `.apk` from the latest release on your Android phone.
+2. Open it; if prompted, allow installing from this source.
+3. Open the app, tap **Login with Chaster**, and sign in.
+
+### Web version (any device with Bluetooth)
+Open the web app over https: **https://kezzyholder.github.io/lockink-chaster-bridge/**
+Works on Android, Windows, macOS, Linux and ChromeOS in **Chrome or Edge**. On
+**iPhone/iPad**, Safari and Chrome can't use Bluetooth — open the page in the
+free **[Bluefy](https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055)**
+browser instead. Tap **Chaster Login** to sign in (same as the app), or paste a
+developer token under Settings as a fallback. The downloaded `.html` is the same
+app, but it must be served over https — use the link above, not the file on disk.
+
+### Pairing the pod
+- Hold the button on the keypod until it flashes, then tap the connect dot.
+- After you've locked back up, hold the keypod button until it powers off to save battery.
+
+Works with both keypod generations. The big indicator shows **green** (unlocked /
+no active lock), **yellow** (hygiene opening) or **red** (locked).
 
 > **Safety:** this pod has **no electronic lock command** — you close it by
 > hand; the electronics only *release* it. The app only ever *opens* the pod.
