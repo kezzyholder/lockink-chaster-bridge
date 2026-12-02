@@ -25,7 +25,7 @@ import net.lockink.bridge.config.Settings
 object PodConnection {
 
     private const val TAG = "PodConnection"
-    private const val KEEPALIVE_MS = 4_000L
+    private const val KEEPALIVE_MS = 1_000L
     private const val RESEND_MS = 700L
 
     private var manager: PodBleManager? = null
@@ -101,9 +101,11 @@ object PodConnection {
     private fun startKeepAlive() {
         keepAlive?.cancel()
         keepAlive = scope.launch {
+            // Ping right away — the pod sleeps within ~1–2s of silence — then keep
+            // tapping it so the link stays up after a manual connect.
             while (isActive && manager?.isConnected == true) {
-                delay(KEEPALIVE_MS)
                 manager?.ping()
+                delay(KEEPALIVE_MS)
             }
         }
     }

@@ -196,10 +196,10 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:hint="@string/hint_poll">
+                android:hint="@string/hint_hold">
 
                 <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/pollInput"
+                    android:id="@+id/holdInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:inputType="number"
@@ -214,37 +214,15 @@
             android:text="@string/btn_save"
             android:layout_marginTop="4dp" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginTop="12dp"
-            android:weightSum="2">
-
-            <Button
-                android:id="@+id/startButton"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:layout_marginEnd="8dp"
-                android:text="@string/btn_start" />
-
-            <Button
-                android:id="@+id/stopButton"
-                style="?attr/materialButtonOutlinedStyle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/btn_stop" />
-        </LinearLayout>
-
         <Button
-            android:id="@+id/testOpenButton"
-            style="?attr/materialButtonOutlinedStyle"
+            android:id="@+id/unlockButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="@string/btn_test_open" />
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp"
+            android:text="@string/btn_unlock"
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/statusText"

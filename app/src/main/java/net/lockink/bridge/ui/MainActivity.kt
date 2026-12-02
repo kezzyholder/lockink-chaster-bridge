@@ -22,8 +22,6 @@ import net.lockink.bridge.chaster.ChasterRepository
 import net.lockink.bridge.config.Settings
 import net.lockink.bridge.databinding.ActivityMainBinding
 import net.lockink.bridge.oauth.ChasterOAuth
-import net.lockink.bridge.sync.BridgeService
-import net.lockink.bridge.sync.SyncEngine
 
 class MainActivity : AppCompatActivity() {
 
@@ -39,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var infoJob: Job? = null
+    private var currentState: ChasterRepository.LockState? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -62,31 +61,49 @@ class MainActivity : AppCompatActivity() {
 
         binding.saveButton.setOnClickListener { saveFromUi(); toast("Saved") }
 
-        binding.startButton.setOnClickListener {
-            saveFromUi()
-            if (!settings.isConfigured) { toast("Sign in with Chaster first"); return@setOnClickListener }
-            BridgeService.start(this)
-            setStatus("Bridge running — syncing every ${settings.pollIntervalSec}s")
-        }
-
-        binding.stopButton.setOnClickListener {
-            BridgeService.stop(this)
-            setStatus("Bridge stopped")
-        }
-
-        binding.testOpenButton.setOnClickListener {
-            saveFromUi()
-            setStatus("Opening pod (holding ${settings.holdOpenSec}s)…")
-            lifecycleScope.launch {
-                val result = withContext(Dispatchers.IO) {
-                    PodConnection.open(applicationContext, settings).first
-                }
-                setStatus(result)
-                updateConnectIndicator(PodConnection.isConnected)
-            }
-        }
+        binding.unlockButton.setOnClickListener { unlockPod() }
 
         binding.connectRow.setOnClickListener { connectPod() }
+    }
+
+    // ------------------------------------------------------------------ unlock
+
+    /** Open the pod, but only while the Chaster lock is unlocked or hygiene-open. */
+    private fun unlockPod() {
+        saveFromUi()
+        if (!settings.isLoggedIn) { toast(getString(R.string.unlock_need_login)); return }
+
+        val state = currentState
+        if (state == ChasterRepository.LockState.LOCKED) {
+            toast(getString(R.string.unlock_blocked_locked)); return
+        }
+
+        setStatus("Opening pod (holding ${settings.holdOpenSec}s)…")
+        binding.unlockButton.isEnabled = false
+        lifecycleScope.launch {
+            // Re-check the live state so we don't open a lock that just re-locked.
+            val liveState = withContext(Dispatchers.IO) { fetchState() }
+            if (liveState == ChasterRepository.LockState.LOCKED) {
+                setStatus("Lock is locked — not opening.")
+                toast(getString(R.string.unlock_blocked_locked))
+                binding.unlockButton.isEnabled = true
+                return@launch
+            }
+            val result = withContext(Dispatchers.IO) {
+                PodConnection.open(applicationContext, settings).first
+            }
+            setStatus(result)
+            updateConnectIndicator(PodConnection.isConnected)
+            binding.unlockButton.isEnabled = true
+        }
+    }
+
+    private suspend fun fetchState(): ChasterRepository.LockState? {
+        val repo = ChasterRepository(ChasterApi.create(settings))
+        val lockId = repo.resolveLockId(settings.lockId.ifBlank { null }) ?: return currentState
+        val info = repo.fetchLockInfo(lockId) ?: return currentState
+        runOnUiThread { applyLockInfo(info) }
+        return info.state
     }
 
     override fun onResume() {
@@ -157,6 +174,18 @@ class MainActivity : AppCompatActivity() {
         }
         binding.lockStateBig.setText(res)
         binding.lockStateBig.setTextColor(color)
+
+        // Enable Unlock only while the lock is open/hygiene; gray it out when locked.
+        binding.unlockButton.isEnabled = info.state != ChasterRepository.LockState.LOCKED
+
+        // When the lock goes back to Locked, drop the pod connection 5s later.
+        val prev = currentState
+        if (prev != null && prev != ChasterRepository.LockState.LOCKED &&
+            info.state == ChasterRepository.LockState.LOCKED
+        ) {
+            PodConnection.disconnectAfter(5)
+        }
+        currentState = info.state
     }
 
     // ------------------------------------------------------------------- OAuth
@@ -192,7 +221,7 @@ class MainActivity : AppCompatActivity() {
         binding.tokenInput.setText(settings.chasterToken)
         binding.lockIdInput.setText(settings.lockId)
         binding.voltageInput.setText(settings.unlockVoltage.toString())
-        binding.pollInput.setText(settings.pollIntervalSec.toString())
+        binding.holdInput.setText(settings.holdOpenSec.toString())
         updateLoginState()
     }
 
@@ -200,7 +229,7 @@ class MainActivity : AppCompatActivity() {
         settings.chasterToken = binding.tokenInput.text?.toString()?.trim().orEmpty()
         settings.lockId = binding.lockIdInput.text?.toString()?.trim().orEmpty()
         settings.unlockVoltage = binding.voltageInput.text?.toString()?.toIntOrNull() ?: 0
-        settings.pollIntervalSec = binding.pollInput.text?.toString()?.toIntOrNull() ?: 30
+        settings.holdOpenSec = binding.holdInput.text?.toString()?.toIntOrNull() ?: 10
     }
 
     private fun setStatus(text: String) { binding.statusText.text = text }

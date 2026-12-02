@@ -26,13 +26,13 @@
     <string name="hint_token">Developer token (advanced / optional)</string>
     <string name="hint_lock_id">Lock ID (optional — leave blank to auto-detect)</string>
     <string name="hint_voltage">Unlock voltage (0)</string>
-    <string name="hint_poll">Poll seconds (30)</string>
+    <string name="hint_hold">Hold open secs (10)</string>
 
     <string name="btn_save">Save settings</string>
-    <string name="btn_start">Start bridge</string>
-    <string name="btn_stop">Stop</string>
-    <string name="btn_test_open">Test: open pod now</string>
+    <string name="btn_unlock">Unlock pod</string>
+    <string name="unlock_blocked_locked">Lock is still locked — the pod can only be opened during an unlock or hygiene opening.</string>
+    <string name="unlock_need_login">Sign in with Chaster first.</string>
 
-    <string name="status_idle">Idle. Sign in with Chaster, then Start.</string>
+    <string name="status_idle">Sign in, then Unlock when your Chaster lock is open or in a hygiene opening.</string>
     <string name="footer_note">Your pod has no electronic \"lock\" command — you close it by hand. This app only opens it. Keep a backup key.</string>
 </resources>
