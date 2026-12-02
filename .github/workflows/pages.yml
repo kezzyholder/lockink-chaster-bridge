@@ -34,16 +34,19 @@ jobs:
         with:
           enablement: true
 
-      - name: Inject Chaster OAuth client id
+      - name: Inject Chaster OAuth credentials
         env:
           CID: ${{ secrets.CHASTER_CLIENT_ID }}
+          CSECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
         run: |
           python3 - <<'PY'
           import os
           p = "web/index.html"
-          s = open(p).read().replace("__CHASTER_CLIENT_ID__", os.environ.get("CID",""))
+          s = open(p).read()
+          s = s.replace("__CHASTER_CLIENT_ID__", os.environ.get("CID",""))
+          s = s.replace("__CHASTER_CLIENT_SECRET__", os.environ.get("CSECRET",""))
           open(p, "w").write(s)
-          print("Injected client id present:", bool(os.environ.get("CID")))
+          print("Injected id present:", bool(os.environ.get("CID")), "secret present:", bool(os.environ.get("CSECRET")))
           PY
 
       - name: Upload web/ as the Pages artifact

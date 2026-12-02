@@ -154,39 +154,35 @@ function isSignedIn(){ return hasOAuth() || !!settings.token; }
 
 async function login(){
   if(!oauthConfigured()){ setStatus("Login isn't configured on this copy — use the hosted version, or add a developer token in Settings."); return; }
-  const verifier = randHex(48);
-  const challenge = b64url(await sha256(verifier));
   const state = randHex(16);
-  sessionStorage.setItem("pkce_v", verifier);
-  sessionStorage.setItem("pkce_s", state);
+  sessionStorage.setItem("oauth_s", state);
   const u = new URL(AUTH_URL);
   u.searchParams.set("client_id", CHASTER_CLIENT_ID);
   u.searchParams.set("redirect_uri", redirectUri());
   u.searchParams.set("response_type", "code");
   u.searchParams.set("scope", SCOPES);
   u.searchParams.set("state", state);
-  u.searchParams.set("code_challenge", challenge);
-  u.searchParams.set("code_challenge_method", "S256");
   location.assign(u.toString());
 }
 
 async function handleRedirect(){
   const p = new URLSearchParams(location.search);
   if(!p.get("code")) return;
-  const expState = sessionStorage.getItem("pkce_s");
+  const expState = sessionStorage.getItem("oauth_s");
   if(p.get("state") !== expState){ setStatus("Login aborted (state mismatch)."); history.replaceState({}, "", redirectUri()); return; }
-  const verifier = sessionStorage.getItem("pkce_v") || "";
   try{
-    const body = new URLSearchParams({ grant_type:"authorization_code", client_id:CHASTER_CLIENT_ID, code:p.get("code"), redirect_uri:redirectUri(), code_verifier:verifier });
+    // Chaster is a confidential OAuth client: the token exchange requires the
+    // client secret (no PKCE). The secret is injected into this page at deploy.
+    const body = new URLSearchParams({ grant_type:"authorization_code", client_id:CHASTER_CLIENT_ID, code:p.get("code"), redirect_uri:redirectUri() });
     if(!placeholder(CHASTER_CLIENT_SECRET)) body.set("client_secret", CHASTER_CLIENT_SECRET);
     const r = await fetch(TOKEN_URL, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body});
     if(!r.ok) throw new Error("token "+r.status);
     storeTokens(await r.json());
     setStatus("Signed in to Chaster.");
   }catch(e){
-    setStatus("Login failed: "+e.message+" (the Chaster app may need this page's URL added as a redirect/allowed origin).");
+    setStatus("Login failed: "+e.message);
   }
-  sessionStorage.removeItem("pkce_v"); sessionStorage.removeItem("pkce_s");
+  sessionStorage.removeItem("oauth_s");
   history.replaceState({}, "", redirectUri());
 }
 

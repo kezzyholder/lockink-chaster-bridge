@@ -51,13 +51,16 @@ jobs:
       - name: Collect release files
         env:
           CID: ${{ secrets.CHASTER_CLIENT_ID }}
+          CSECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk \
              "dist/lockink-bridge-v${{ steps.ver.outputs.version }}.apk"
           OUT="dist/lockink-bridge-v${{ steps.ver.outputs.version }}.html" python3 - <<'PY'
           import os
-          s = open("web/index.html").read().replace("__CHASTER_CLIENT_ID__", os.environ.get("CID",""))
+          s = open("web/index.html").read()
+          s = s.replace("__CHASTER_CLIENT_ID__", os.environ.get("CID",""))
+          s = s.replace("__CHASTER_CLIENT_SECRET__", os.environ.get("CSECRET",""))
           open(os.environ["OUT"], "w").write(s)
           PY
 
