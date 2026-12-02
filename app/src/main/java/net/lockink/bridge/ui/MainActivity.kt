@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var infoJob: Job? = null
+    private var countdownJob: Job? = null
     private var currentState: ChasterRepository.LockState? = null
     private var accountName: String? = null
 
@@ -75,6 +76,11 @@ class MainActivity : AppCompatActivity() {
         dlg.tokenInput.setText(settings.chasterToken)
         dlg.lockIdInput.setText(settings.lockId)
         dlg.voltageInput.setText(settings.unlockVoltage.toString())
+        dlg.autoLockSlider.value = settings.autoLockSec.toFloat()
+        dlg.autoLockLabel.text = getString(R.string.hint_autolock, settings.autoLockSec)
+        dlg.autoLockSlider.addOnChangeListener { _, value, _ ->
+            dlg.autoLockLabel.text = getString(R.string.hint_autolock, value.toInt())
+        }
 
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(R.string.btn_settings)
@@ -83,6 +89,7 @@ class MainActivity : AppCompatActivity() {
                 settings.chasterToken = dlg.tokenInput.text?.toString()?.trim().orEmpty()
                 settings.lockId = dlg.lockIdInput.text?.toString()?.trim().orEmpty()
                 settings.unlockVoltage = dlg.voltageInput.text?.toString()?.toIntOrNull() ?: 0
+                settings.autoLockSec = dlg.autoLockSlider.value.toInt()
                 toast("Saved")
             }
             .setNegativeButton(android.R.string.cancel, null)
@@ -117,6 +124,22 @@ class MainActivity : AppCompatActivity() {
             setStatus(result)
             updateConnectIndicator(PodConnection.isConnected)
             binding.unlockButton.isEnabled = true
+            startCountdown()
+        }
+    }
+
+    /** Show a visual countdown over the Unlock button until the pod auto-locks. */
+    private fun startCountdown() {
+        countdownJob?.cancel()
+        countdownJob = lifecycleScope.launch {
+            var remaining = settings.autoLockSec
+            binding.countdownText.visibility = View.VISIBLE
+            while (remaining > 0) {
+                binding.countdownText.text = getString(R.string.countdown_label, remaining)
+                kotlinx.coroutines.delay(1_000)
+                remaining--
+            }
+            binding.countdownText.visibility = View.GONE
         }
     }
 
@@ -146,6 +169,7 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         PodConnection.removeListener(connectionListener)
         infoJob?.cancel()
+        countdownJob?.cancel()
     }
 
     // ------------------------------------------------------------- pod connect

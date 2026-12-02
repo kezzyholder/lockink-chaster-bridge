@@ -177,6 +177,19 @@
             android:layout_height="wrap_content"
             android:text="@string/btn_settings" />
 
+        <!-- Countdown shown over the Unlock button after opening, until auto-lock -->
+        <TextView
+            android:id="@+id/countdownText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text=""
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:textColor="#F9A825"
+            android:visibility="gone" />
+
         <Button
             android:id="@+id/unlockButton"
             android:layout_width="match_parent"
