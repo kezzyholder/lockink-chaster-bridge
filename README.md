@@ -36,31 +36,33 @@ Any Chaster user signs in with their own account via **Login with Chaster**
 (OAuth 2 / Keycloak authorization-code flow) — no per-user developer token. A
 manual developer-token field remains as an advanced fallback.
 
-- Redirect URI (register this on the Chaster OAuth app): **`lockinkbridge://auth`**
+- This is a **public OAuth client using PKCE** — no client secret is used or shipped.
+  Configure your Chaster OAuth application as a public/PKCE client.
+- Redirect URIs to register on the Chaster OAuth app:
+  - **`lockinkbridge://auth`** (Android app)
+  - **`https://<your-user>.github.io/<repo>/`** (hosted web app)
 - Scopes: `openid profile locks:read offline_access`
-- The app's OAuth client id/secret are injected into `BuildConfig` at build time
-  from a gitignored `secrets.properties` (local) or GitHub Actions secrets
-  `CHASTER_CLIENT_ID` / `CHASTER_CLIENT_SECRET` (CI). See `secrets.properties.example`.
+- Only the OAuth client **id** is injected into `BuildConfig` at build time, from a
+  gitignored `secrets.properties` (local) or the GitHub Actions secret
+  `CHASTER_CLIENT_ID` (CI). See `secrets.properties.example`.
 
 ## Setup
 
-1. **Get the APK.** Repo's **Actions** tab → latest **Build APK** run →
-   **Artifacts** → `lockink-bridge-debug-apk`. (Or build locally: copy
-   `secrets.properties.example` to `secrets.properties`, fill in your client
-   id/secret, then `./gradlew assembleDebug`.)
+1. **Get the APK** from the latest [release](../../releases) (`lockink-bridge-vX.Y.Z.apk`).
+   (Or build locally: copy `secrets.properties.example` to `secrets.properties`,
+   fill in your client id, then `./gradlew assembleRelease`.)
 2. **Install** on your phone (allow installing from this source).
-3. **Login with Chaster**; optionally set a specific Lock ID (blank auto-detects
-   your first active lock).
-4. **Test:** tap **Test: open pod now** with the pod nearby. If `AA 01 01 00`
-   doesn't open it, bump the **unlock voltage** field a little.
-5. **Start bridge.** Foreground service; keeps the pod in sync and survives reboots.
+3. **Chaster Login**; optionally set a specific Lock ID under Settings (blank
+   auto-detects your first active lock).
+4. **Pair the pod:** hold the keypod button until it flashes, then tap the connect
+   dot. Tap **Unlock pod** (only enabled while Chaster is unlocked or in a hygiene
+   opening). If `AA 01 01 00` doesn't open it, bump the **unlock voltage** in Settings.
 
 ## Security
 
 - Tokens are stored only in Android **EncryptedSharedPreferences** on the device.
-- The OAuth client secret is shipped in the APK (an accepted tradeoff for a
-  no-backend mobile app) but is **not** committed to the repo — it's injected at
-  build time from gitignored local secrets or CI secrets.
+- **No client secret** is shipped. The app is a public PKCE OAuth client, so the
+  APK and the web page contain only the public client id — nothing sensitive.
 - `secrets.properties` / `local.properties` are gitignored.
 
 ## Project layout
