@@ -1,6 +1,8 @@
 package net.lockink.bridge.chaster
 
 import android.util.Log
+import java.time.Duration
+import java.time.Instant
 
 /**
  * Thin wrapper over [ChasterApi] that turns the raw lock + history into the one
@@ -20,6 +22,54 @@ class ChasterRepository(private val api: ChasterApi) {
         val lockStatus: String?,
         val hygieneOpen: Boolean,
     )
+
+    /** Human-readable lock details for the UI. */
+    data class LockInfo(
+        val username: String?,
+        val lockName: String?,
+        val status: String?,
+        val remaining: String,
+        val keyholder: String,
+    )
+
+    suspend fun fetchLockInfo(lockId: String): LockInfo? {
+        val lock = try {
+            api.getLock(lockId)
+        } catch (e: Exception) {
+            Log.w(TAG, "getLock (info) failed: ${e.message}")
+            return null
+        }
+        return LockInfo(
+            username = lock.user?.username,
+            lockName = lock.title,
+            status = lock.status,
+            remaining = formatRemaining(lock),
+            keyholder = lock.keyholder?.username ?: "Self-Lock",
+        )
+    }
+
+    private fun formatRemaining(lock: Lock): String {
+        if (lock.isUnlocked) return "Unlocked"
+        if (lock.displayRemainingTime == false) return "Hidden"
+        val end = lock.endDate ?: return "—"
+        return try {
+            val secs = Duration.between(Instant.now(), Instant.parse(end)).seconds
+            if (secs <= 0) "Ending…" else humanDuration(secs)
+        } catch (e: Exception) {
+            "—"
+        }
+    }
+
+    private fun humanDuration(totalSecs: Long): String {
+        val d = totalSecs / 86400
+        val h = (totalSecs % 86400) / 3600
+        val m = (totalSecs % 3600) / 60
+        return when {
+            d > 0 -> "${d}d ${h}h"
+            h > 0 -> "${h}h ${m}m"
+            else -> "${m}m"
+        }
+    }
 
     /** Hygiene-opening action-log types (from Chaster docs / action-logs). */
     private val openEvents = setOf("temporary_opening_opened")

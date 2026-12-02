@@ -3,6 +3,7 @@ package net.lockink.bridge.ui
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +14,10 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import net.lockink.bridge.R
+import net.lockink.bridge.ble.PodConnection
+import net.lockink.bridge.chaster.ChasterApi
+import net.lockink.bridge.chaster.ChasterRepository
 import net.lockink.bridge.config.Settings
 import net.lockink.bridge.databinding.ActivityMainBinding
 import net.lockink.bridge.oauth.ChasterOAuth
@@ -23,6 +28,13 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var settings: Settings
+
+    private val green = Color.parseColor("#388E3C")
+    private val red = Color.parseColor("#D32F2F")
+
+    private val connectionListener: (Boolean) -> Unit = { connected ->
+        runOnUiThread { updateConnectIndicator(connected) }
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -66,13 +78,63 @@ class MainActivity : AppCompatActivity() {
                     SyncEngine(applicationContext, settings).manualOpen()
                 }
                 setStatus(result)
+                updateConnectIndicator(PodConnection.isConnected)
             }
         }
+
+        binding.connectRow.setOnClickListener { connectPod() }
     }
 
     override fun onResume() {
         super.onResume()
         updateLoginState() // reflect a session created by AuthActivity
+        PodConnection.addListener(connectionListener)
+        updateConnectIndicator(PodConnection.isConnected)
+        if (settings.isLoggedIn) loadChasterInfo()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        PodConnection.removeListener(connectionListener)
+    }
+
+    // ------------------------------------------------------------- pod connect
+
+    private fun connectPod() {
+        binding.connectLabel.setText(R.string.pod_connecting)
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                PodConnection.connect(applicationContext, settings)
+            }
+            updateConnectIndicator(PodConnection.isConnected)
+            if (!PodConnection.isConnected) toast(result)
+        }
+    }
+
+    private fun updateConnectIndicator(connected: Boolean) {
+        binding.connectDot.setTextColor(if (connected) green else red)
+        binding.connectLabel.setText(
+            if (connected) R.string.pod_connected else R.string.pod_disconnected
+        )
+    }
+
+    // ------------------------------------------------------------ chaster info
+
+    private fun loadChasterInfo() {
+        lifecycleScope.launch {
+            val info = withContext(Dispatchers.IO) {
+                val repo = ChasterRepository(ChasterApi.create(settings))
+                val lockId = repo.resolveLockId(settings.lockId.ifBlank { null }) ?: return@withContext null
+                if (settings.lockId.isBlank()) settings.lockId = lockId
+                repo.fetchLockInfo(lockId)
+            }
+            if (info != null) {
+                binding.infoAccount.text = "Account: ${info.username ?: "—"}"
+                binding.infoLock.text = "Lock: ${info.lockName ?: "—"}"
+                binding.infoTime.text = "Time remaining: ${info.remaining}"
+                binding.infoKeyholder.text = "Keyholder: ${info.keyholder}"
+            }
+        }
     }
 
     // ------------------------------------------------------------------- OAuth

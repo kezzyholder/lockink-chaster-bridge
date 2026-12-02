@@ -49,6 +49,13 @@ class PodBleManager(private val context: Context) {
     private var connectDeferred: CompletableDeferred<Boolean>? = null
     private var batteryDeferred: CompletableDeferred<Int>? = null
 
+    /** Notified when the pod connects (true) or disconnects (false). */
+    var onConnectionChange: ((Boolean) -> Unit)? = null
+
+    @Volatile
+    var isConnected: Boolean = false
+        private set
+
     val isBluetoothOn: Boolean get() = adapter?.isEnabled == true
 
     // ---------------------------------------------------------------- scanning
@@ -117,6 +124,10 @@ class PodBleManager(private val context: Context) {
         gatt = null
         writeChar = null
         notifyChar = null
+        if (isConnected) {
+            isConnected = false
+            onConnectionChange?.invoke(false)
+        }
     }
 
     // ----------------------------------------------------------------- actions
@@ -197,6 +208,8 @@ class PodBleManager(private val context: Context) {
                 g.discoverServices()
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 Log.i(TAG, "Disconnected (status=$status)")
+                isConnected = false
+                onConnectionChange?.invoke(false)
                 connectDeferred?.let { if (!it.isCompleted) it.complete(false) }
             }
         }
@@ -208,9 +221,14 @@ class PodBleManager(private val context: Context) {
             notifyChar = service?.getCharacteristic(PodProtocol.NOTIFY_UUID)
 
             val ok = writeChar != null && notifyChar != null
-            if (ok) enableNotifications(g, notifyChar!!)
+            if (ok) {
+                enableNotifications(g, notifyChar!!)
+                isConnected = true
+                onConnectionChange?.invoke(true)
+            } else {
+                Log.w(TAG, "Pod GATT profile not found (service/chars missing)")
+            }
             connectDeferred?.let { if (!it.isCompleted) it.complete(ok) }
-            if (!ok) Log.w(TAG, "Pod GATT profile not found (service/chars missing)")
         }
 
         override fun onCharacteristicChanged(
