@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -239,9 +240,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateLoginState() {
         val signedIn = settings.isLoggedIn
-        val v = android.view.View
-        binding.loginButton.visibility = if (signedIn) v.GONE else v.VISIBLE
-        binding.logoutButton.visibility = if (signedIn) v.VISIBLE else v.GONE
+        binding.loginButton.visibility = if (signedIn) View.GONE else View.VISIBLE
+        binding.logoutButton.visibility = if (signedIn) View.VISIBLE else View.GONE
         binding.loginStatus.text = when {
             !signedIn -> getString(R.string.login_signed_out)
             accountName != null -> getString(R.string.login_signed_in_as, accountName)
@@ -264,7 +264,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setStatus(text: String) {
         binding.statusText.text = text
-        binding.statusText.visibility = android.view.View.VISIBLE
+        binding.statusText.visibility = View.VISIBLE
     }
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
