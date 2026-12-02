@@ -1,7 +1,6 @@
 package net.lockink.bridge.oauth
 
 import android.net.Uri
-import android.util.Base64
 import android.util.Log
 import net.lockink.bridge.BuildConfig
 import net.lockink.bridge.config.Settings
@@ -10,19 +9,17 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.io.IOException
-import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
- * Chaster OAuth 2 (Keycloak) authorization-code flow with PKCE for a mobile app.
+ * Chaster OAuth 2 (Keycloak) authorization-code flow for a mobile app.
  *
  * Authorize: https://sso.chaster.app/auth/realms/app/protocol/openid-connect/auth
  * Token:     https://sso.chaster.app/auth/realms/app/protocol/openid-connect/token
  *
- * This is a PUBLIC client: no client secret is shipped in the app. PKCE (S256)
- * protects the authorization code instead — the recommended flow for native apps,
- * where a secret couldn't be kept private anyway. `offline_access` is requested so
- * the refresh token is long-lived and the app stays signed in.
+ * The client id/secret are shipped in the app (BuildConfig). `offline_access` is
+ * requested so the refresh token is long-lived, which keeps the background bridge
+ * signed in without frequent re-login.
  */
 object ChasterOAuth {
 
@@ -34,54 +31,38 @@ object ChasterOAuth {
     private val http = OkHttpClient()
 
     val clientId: String get() = BuildConfig.CHASTER_CLIENT_ID
+    private val clientSecret: String get() = BuildConfig.CHASTER_CLIENT_SECRET
     val redirectUri: String get() = BuildConfig.CHASTER_REDIRECT_URI
 
-    val isConfigured: Boolean get() = clientId.isNotBlank()
+    val isConfigured: Boolean get() = clientId.isNotBlank() && clientSecret.isNotBlank()
 
-    /**
-     * Build the authorize URL. [state] and [codeChallenge] come from the values
-     * stored at login (the matching code verifier is sent at token exchange).
-     */
-    fun buildAuthUrl(state: String, codeChallenge: String): Uri =
+    /** Build the authorize URL. [state] should be stored and checked on return. */
+    fun buildAuthUrl(state: String): Uri =
         Uri.parse(AUTH_URL).buildUpon()
             .appendQueryParameter("client_id", clientId)
             .appendQueryParameter("redirect_uri", redirectUri)
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("scope", SCOPES)
             .appendQueryParameter("state", state)
-            .appendQueryParameter("code_challenge", codeChallenge)
-            .appendQueryParameter("code_challenge_method", "S256")
             .build()
 
-    private fun randomUrlSafe(byteLen: Int): String {
-        val bytes = ByteArray(byteLen)
+    fun randomState(): String {
+        val bytes = ByteArray(16)
         SecureRandom().nextBytes(bytes)
-        return Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
-    }
-
-    fun randomState(): String = randomUrlSafe(16)
-
-    /** A fresh PKCE code verifier (URL-safe, within the 43–128 char range). */
-    fun randomCodeVerifier(): String = randomUrlSafe(48)
-
-    /** The S256 code challenge for a verifier: base64url(SHA-256(verifier)). */
-    fun codeChallenge(verifier: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(verifier.toByteArray(Charsets.US_ASCII))
-        return Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        return bytes.joinToString("") { "%02x".format(it) }
     }
 
     data class Tokens(val accessToken: String, val refreshToken: String?, val expiresInSec: Int)
 
-    /** Exchange an authorization code for tokens (PKCE). Blocking — call off the main thread. */
+    /** Exchange an authorization code for tokens. Blocking — call off the main thread. */
     @Throws(IOException::class)
-    fun exchangeCode(code: String, codeVerifier: String): Tokens {
+    fun exchangeCode(code: String): Tokens {
         val form = FormBody.Builder()
             .add("grant_type", "authorization_code")
             .add("client_id", clientId)
+            .add("client_secret", clientSecret)
             .add("code", code)
             .add("redirect_uri", redirectUri)
-            .add("code_verifier", codeVerifier)
             .build()
         return postToken(form)
     }
@@ -92,6 +73,7 @@ object ChasterOAuth {
         val form = FormBody.Builder()
             .add("grant_type", "refresh_token")
             .add("client_id", clientId)
+            .add("client_secret", clientSecret)
             .add("refresh_token", refreshToken)
             .build()
         return postToken(form)

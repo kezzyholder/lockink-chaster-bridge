@@ -5,9 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// The OAuth client id comes from (in order): secrets.properties (gitignored),
-// then an environment variable (used by CI). It is a PUBLIC PKCE client, so no
-// client secret is used or shipped. The id is never committed to the repo.
+// OAuth client credentials come from (in order): secrets.properties (gitignored),
+// then environment variables (used by CI). They are never committed to the repo.
 val secretsFile = rootProject.file("secrets.properties")
 val secrets = Properties().apply {
     if (secretsFile.exists()) secretsFile.inputStream().use { load(it) }
@@ -16,6 +15,7 @@ fun secret(key: String, env: String): String =
     (secrets.getProperty(key) ?: System.getenv(env) ?: "").trim()
 
 val chasterClientId = secret("CHASTER_CLIENT_ID", "CHASTER_CLIENT_ID")
+val chasterClientSecret = secret("CHASTER_CLIENT_SECRET", "CHASTER_CLIENT_SECRET")
 
 android {
     namespace = "net.lockink.bridge"
@@ -25,10 +25,11 @@ android {
         applicationId = "net.lockink.bridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 4
+        versionName = "1.2.0"
 
         buildConfigField("String", "CHASTER_CLIENT_ID", "\"$chasterClientId\"")
+        buildConfigField("String", "CHASTER_CLIENT_SECRET", "\"$chasterClientSecret\"")
         buildConfigField("String", "CHASTER_REDIRECT_URI", "\"lockinkbridge://auth\"")
     }
 

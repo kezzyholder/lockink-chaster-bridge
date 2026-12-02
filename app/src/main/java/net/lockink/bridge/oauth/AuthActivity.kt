@@ -51,10 +51,9 @@ class AuthActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val ok = withContext(Dispatchers.IO) {
                 try {
-                    val tokens = ChasterOAuth.exchangeCode(code, settings.codeVerifier)
+                    val tokens = ChasterOAuth.exchangeCode(code)
                     ChasterOAuth.store(settings, tokens)
                     settings.oauthState = ""
-                    settings.codeVerifier = ""
                     true
                 } catch (e: Exception) {
                     false

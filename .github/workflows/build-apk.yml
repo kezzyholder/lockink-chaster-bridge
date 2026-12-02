@@ -45,6 +45,7 @@ jobs:
       - name: Build release APK
         env:
           CHASTER_CLIENT_ID: ${{ secrets.CHASTER_CLIENT_ID }}
+          CHASTER_CLIENT_SECRET: ${{ secrets.CHASTER_CLIENT_SECRET }}
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Collect release files
