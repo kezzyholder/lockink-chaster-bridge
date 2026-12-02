@@ -64,6 +64,7 @@
     <span id="connectLabel">Pod not connected — tap to connect</span>
   </div>
   <div class="note" id="connectNote">To pair: hold the button on the keypod until it flashes, then tap above to connect.</div>
+  <div class="note" id="iosNote">📱 <b>On iPhone/iPad:</b> Safari and Chrome can't use Bluetooth — open this page in the free <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noopener">Bluefy</a> browser to connect your pod.</div>
 
   <div class="unsupported" id="unsupported">
     This browser doesn't support Web Bluetooth. Use <b>Chrome or Edge</b> on Android, Windows, macOS, Linux or ChromeOS.
@@ -88,8 +89,6 @@
     <div id="infoTime">Time remaining: —</div>
     <div id="infoKeyholder">Keyholder: —</div>
   </div>
-
-  <button class="btn-wide" id="settingsBtn">Settings</button>
 
   <div class="countdown" id="countdown"></div>
   <button class="btn-primary" id="unlockBtn" disabled>Unlock pod</button>
@@ -357,7 +356,6 @@ el("connectRow").addEventListener("click", connect);
 el("unlockBtn").addEventListener("click", unlock);
 el("loginBtn").addEventListener("click", login);
 el("logoutBtn").addEventListener("click", logout);
-el("settingsBtn").addEventListener("click", ()=>{ const d=el("settings"); d.open=!d.open; });
 el("saveBtn").addEventListener("click", ()=>{
   settings.token=el("token").value.trim(); settings.lockId=el("lockId").value.trim(); settings.voltage=parseInt(el("voltage").value,10)||0;
   el("settings").open=false; setStatus("Saved."); updateLoginUi(); refreshChaster();
